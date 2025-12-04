@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
+import ErrorToast from './components/ErrorToast';
 import { api } from './api';
 import './App.css';
 
@@ -9,6 +10,7 @@ function App() {
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   // Load conversations on mount
   useEffect(() => {
@@ -28,6 +30,7 @@ function App() {
       setConversations(convs);
     } catch (error) {
       console.error('Failed to load conversations:', error);
+      setError('Failed to load conversations. Please refresh the page.');
     }
   };
 
@@ -37,6 +40,7 @@ function App() {
       setCurrentConversation(conv);
     } catch (error) {
       console.error('Failed to load conversation:', error);
+      setError('Failed to load conversation. Please try again.');
     }
   };
 
@@ -50,11 +54,28 @@ function App() {
       setCurrentConversationId(newConv.id);
     } catch (error) {
       console.error('Failed to create conversation:', error);
+      setError('Failed to create conversation. Please try again.');
     }
   };
 
   const handleSelectConversation = (id) => {
     setCurrentConversationId(id);
+  };
+
+  const handleDeleteConversation = async (id) => {
+    try {
+      await api.deleteConversation(id);
+      // Remove from conversations list
+      setConversations(conversations.filter(conv => conv.id !== id));
+      // If deleted conversation was current, clear it
+      if (currentConversationId === id) {
+        setCurrentConversationId(null);
+        setCurrentConversation(null);
+      }
+    } catch (error) {
+      console.error('Failed to delete conversation:', error);
+      setError('Failed to delete conversation. Please try again.');
+    }
   };
 
   const handleSendMessage = async (content) => {
@@ -163,6 +184,7 @@ function App() {
 
           case 'error':
             console.error('Stream error:', event.message);
+            setError(event.message || 'An error occurred while processing your request.');
             setIsLoading(false);
             break;
 
@@ -172,6 +194,9 @@ function App() {
       });
     } catch (error) {
       console.error('Failed to send message:', error);
+      // Show user-friendly error message
+      const errorMessage = error.message || 'Failed to send message. Please check your connection and try again.';
+      setError(errorMessage);
       // Remove optimistic messages on error
       setCurrentConversation((prev) => ({
         ...prev,
@@ -183,11 +208,19 @@ function App() {
 
   return (
     <div className="app">
+      {error && (
+        <ErrorToast
+          message={error}
+          onClose={() => setError(null)}
+          duration={7000}
+        />
+      )}
       <Sidebar
         conversations={conversations}
         currentConversationId={currentConversationId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
+        onDeleteConversation={handleDeleteConversation}
       />
       <ChatInterface
         conversation={currentConversation}

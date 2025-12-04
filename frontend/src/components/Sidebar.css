@@ -50,11 +50,13 @@
 }
 
 .conversation-item {
-  padding: 12px;
+  padding: 0;
   margin-bottom: 4px;
   border-radius: 6px;
-  cursor: pointer;
   transition: background 0.2s;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
 }
 
 .conversation-item:hover {
@@ -64,6 +66,35 @@
 .conversation-item.active {
   background: #e8f0fe;
   border: 1px solid #4a90e2;
+}
+
+.conversation-content {
+  flex: 1;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.delete-conversation-btn {
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 8px 12px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.2s;
+  opacity: 0;
+}
+
+.conversation-item:hover .delete-conversation-btn {
+  opacity: 1;
+}
+
+.delete-conversation-btn:hover {
+  color: #c33;
 }
 
 .conversation-title {

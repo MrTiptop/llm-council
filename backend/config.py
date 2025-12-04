@@ -24,3 +24,11 @@ OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 # Data directory for conversation storage
 DATA_DIR = "data/conversations"
+
+# CORS origins - comma-separated list or "*" for all
+# Default: localhost:5178 and localhost:3000 for development
+CORS_ORIGINS_ENV = os.getenv("CORS_ORIGINS", "http://localhost:5178,http://localhost:3000")
+if CORS_ORIGINS_ENV == "*":
+    CORS_ORIGINS = ["*"]
+else:
+    CORS_ORIGINS = [origin.strip() for origin in CORS_ORIGINS_ENV.split(",") if origin.strip()]

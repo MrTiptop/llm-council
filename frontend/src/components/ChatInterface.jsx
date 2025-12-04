@@ -57,8 +57,15 @@ export default function ChatInterface({
             <p>Ask a question to consult the LLM Council</p>
           </div>
         ) : (
-          conversation.messages.map((msg, index) => (
-            <div key={index} className="message-group">
+          conversation.messages.map((msg, index) => {
+            // Generate stable key: use message role + index + content hash for user messages
+            // or stage1 data for assistant messages
+            const messageKey = msg.role === 'user' 
+              ? `user-${index}-${msg.content?.substring(0, 20).replace(/\s/g, '')}` 
+              : `assistant-${index}-${msg.stage1 ? 'has-stage1' : 'pending'}`;
+            
+            return (
+            <div key={messageKey} className="message-group">
               {msg.role === 'user' ? (
                 <div className="user-message">
                   <div className="message-label">You</div>
@@ -107,7 +114,8 @@ export default function ChatInterface({
                 </div>
               )}
             </div>
-          ))
+            );
+          })
         )}
 
         {isLoading && (
@@ -120,26 +128,24 @@ export default function ChatInterface({
         <div ref={messagesEndRef} />
       </div>
 
-      {conversation.messages.length === 0 && (
-        <form className="input-form" onSubmit={handleSubmit}>
-          <textarea
-            className="message-input"
-            placeholder="Ask your question... (Shift+Enter for new line, Enter to send)"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={isLoading}
-            rows={3}
-          />
-          <button
-            type="submit"
-            className="send-button"
-            disabled={!input.trim() || isLoading}
-          >
-            Send
-          </button>
-        </form>
-      )}
+      <form className="input-form" onSubmit={handleSubmit}>
+        <textarea
+          className="message-input"
+          placeholder="Ask your question... (Shift+Enter for new line, Enter to send)"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={isLoading}
+          rows={3}
+        />
+        <button
+          type="submit"
+          className="send-button"
+          disabled={!input.trim() || isLoading}
+        >
+          Send
+        </button>
+      </form>
     </div>
   );
 }

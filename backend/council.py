@@ -1,8 +1,20 @@
 """3-stage LLM Council orchestration."""
 
+import re
 from typing import List, Dict, Any, Tuple
 from .openrouter import query_models_parallel, query_model
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
+from .constants import (
+    FINAL_RANKING_HEADER,
+    RESPONSE_LABEL_PATTERN,
+    NUMBERED_RANKING_PATTERN,
+    ERROR_ALL_MODELS_FAILED,
+    ERROR_CHAIRMAN_FAILED,
+    DEFAULT_CONVERSATION_TITLE,
+    TITLE_GENERATION_MODEL,
+    TITLE_GENERATION_TIMEOUT,
+    MAX_TITLE_LENGTH,
+)
 
 
 async def stage1_collect_responses(user_query: str) -> List[Dict[str, Any]]:
@@ -74,7 +86,7 @@ Your task:
 2. Then, at the very end of your response, provide a final ranking.
 
 IMPORTANT: Your final ranking MUST be formatted EXACTLY as follows:
-- Start with the line "FINAL RANKING:" (all caps, with colon)
+- Start with the line "{FINAL_RANKING_HEADER}" (all caps, with colon)
 - Then list the responses from best to worst as a numbered list
 - Each line should be: number, period, space, then ONLY the response label (e.g., "1. Response A")
 - Do not add any other text or explanations in the ranking section
@@ -85,7 +97,7 @@ Response A provides good detail on X but misses Y...
 Response B is accurate but lacks depth on Z...
 Response C offers the most comprehensive answer...
 
-FINAL RANKING:
+{FINAL_RANKING_HEADER}
 1. Response C
 2. Response A
 3. Response B
@@ -165,7 +177,7 @@ Provide a clear, well-reasoned final answer that represents the council's collec
         # Fallback if chairman fails
         return {
             "model": CHAIRMAN_MODEL,
-            "response": "Error: Unable to generate final synthesis."
+            "response": ERROR_CHAIRMAN_FAILED
         }
 
     return {
@@ -184,27 +196,24 @@ def parse_ranking_from_text(ranking_text: str) -> List[str]:
     Returns:
         List of response labels in ranked order
     """
-    import re
-
-    # Look for "FINAL RANKING:" section
-    if "FINAL RANKING:" in ranking_text:
-        # Extract everything after "FINAL RANKING:"
-        parts = ranking_text.split("FINAL RANKING:")
+    # Look for FINAL RANKING header
+    if FINAL_RANKING_HEADER in ranking_text:
+        # Extract everything after the header
+        parts = ranking_text.split(FINAL_RANKING_HEADER)
         if len(parts) >= 2:
             ranking_section = parts[1]
             # Try to extract numbered list format (e.g., "1. Response A")
-            # This pattern looks for: number, period, optional space, "Response X"
-            numbered_matches = re.findall(r'\d+\.\s*Response [A-Z]', ranking_section)
+            numbered_matches = re.findall(NUMBERED_RANKING_PATTERN, ranking_section)
             if numbered_matches:
                 # Extract just the "Response X" part
-                return [re.search(r'Response [A-Z]', m).group() for m in numbered_matches]
+                return [re.search(RESPONSE_LABEL_PATTERN, m).group() for m in numbered_matches]
 
             # Fallback: Extract all "Response X" patterns in order
-            matches = re.findall(r'Response [A-Z]', ranking_section)
+            matches = re.findall(RESPONSE_LABEL_PATTERN, ranking_section)
             return matches
 
     # Fallback: try to find any "Response X" patterns in order
-    matches = re.findall(r'Response [A-Z]', ranking_text)
+    matches = re.findall(RESPONSE_LABEL_PATTERN, ranking_text)
     return matches
 
 
@@ -275,20 +284,20 @@ Title:"""
     messages = [{"role": "user", "content": title_prompt}]
 
     # Use gemini-2.5-flash for title generation (fast and cheap)
-    response = await query_model("google/gemini-2.5-flash", messages, timeout=30.0)
+    response = await query_model(TITLE_GENERATION_MODEL, messages, timeout=TITLE_GENERATION_TIMEOUT)
 
     if response is None:
         # Fallback to a generic title
-        return "New Conversation"
+        return DEFAULT_CONVERSATION_TITLE
 
-    title = response.get('content', 'New Conversation').strip()
+    title = response.get('content', DEFAULT_CONVERSATION_TITLE).strip()
 
     # Clean up the title - remove quotes, limit length
     title = title.strip('"\'')
 
     # Truncate if too long
-    if len(title) > 50:
-        title = title[:47] + "..."
+    if len(title) > MAX_TITLE_LENGTH:
+        title = title[:MAX_TITLE_LENGTH - 3] + "..."
 
     return title
 
@@ -310,7 +319,7 @@ async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
     if not stage1_results:
         return [], [], {
             "model": "error",
-            "response": "All models failed to respond. Please try again."
+            "response": ERROR_ALL_MODELS_FAILED
         }, {}
 
     # Stage 2: Collect rankings
