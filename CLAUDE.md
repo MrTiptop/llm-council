@@ -41,7 +41,7 @@ LLM Council is a 3-stage deliberation system where multiple LLMs collaboratively
 - Note: metadata (label_to_model, aggregate_rankings) is NOT persisted to storage, only returned via API
 
 **`main.py`**
-- FastAPI app with CORS enabled for localhost:5173 and localhost:3000
+- FastAPI app with CORS enabled for localhost:5178 and localhost:3000
 - POST `/api/conversations/{id}/message` returns metadata in addition to stages
 - Metadata includes: label_to_model mapping and aggregate_rankings
 
@@ -116,7 +116,7 @@ All backend modules use relative imports (e.g., `from .config import ...`) not a
 
 ### Port Configuration
 - Backend: 8001 (changed from 8000 to avoid conflict)
-- Frontend: 5173 (Vite default)
+- Frontend: 5178 (custom port to avoid conflicts)
 - Update both `backend/main.py` and `frontend/src/api.js` if changing
 
 ### Markdown Rendering
@@ -128,7 +128,7 @@ Models are hardcoded in `backend/config.py`. Chairman can be same or different f
 ## Common Gotchas
 
 1. **Module Import Errors**: Always run backend as `python -m backend.main` from project root, not from backend directory
-2. **CORS Issues**: Frontend must match allowed origins in `main.py` CORS middleware
+2. **CORS Issues**: Frontend must match allowed origins in `main.py` CORS middleware (currently port 5178)
 3. **Ranking Parse Failures**: If models don't follow format, fallback regex extracts any "Response X" patterns in order
 4. **Missing Metadata**: Metadata is ephemeral (not persisted), only available in API responses
 
