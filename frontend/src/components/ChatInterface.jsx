@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import Stage1 from './Stage1';
 import Stage2 from './Stage2';
 import Stage3 from './Stage3';
+import { api } from '../api';
 import './ChatInterface.css';
 
 export default function ChatInterface({
@@ -10,8 +11,11 @@ export default function ChatInterface({
   onSendMessage,
   isLoading,
   chairmanModel,
+  onConversationUpdate,
 }) {
   const [input, setInput] = useState('');
+  const [editingIndex, setEditingIndex] = useState(null);
+  const [editContent, setEditContent] = useState('');
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -35,6 +39,60 @@ export default function ChatInterface({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
+    }
+  };
+
+  const handleEdit = (index, currentContent) => {
+    setEditingIndex(index);
+    setEditContent(currentContent);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingIndex(null);
+    setEditContent('');
+  };
+
+  const handleSaveEdit = async (index) => {
+    if (!editContent.trim()) {
+      return;
+    }
+
+    try {
+      const updatedConversation = await api.updateMessage(
+        conversation.id,
+        index,
+        editContent.trim()
+      );
+      
+      if (onConversationUpdate) {
+        onConversationUpdate(updatedConversation);
+      }
+      
+      setEditingIndex(null);
+      setEditContent('');
+      
+      // Automatically trigger a new response after editing
+      // The edited message is the last user message, so we can resend it
+      if (onSendMessage) {
+        onSendMessage(editContent.trim());
+      }
+    } catch (error) {
+      console.error('Failed to update message:', error);
+      const errorMessage = error.message || 'Failed to update message. Please try again.';
+      alert(`Error: ${errorMessage}`);
+    }
+  };
+
+  const handleEditKeyDown = (e, index) => {
+    // Save on Ctrl/Cmd + Enter
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleSaveEdit(index);
+    }
+    // Cancel on Escape
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      handleCancelEdit();
     }
   };
 
@@ -70,12 +128,52 @@ export default function ChatInterface({
             <div key={messageKey} className="message-group">
               {msg.role === 'user' ? (
                 <div className="user-message">
-                  <div className="message-label">You</div>
-                  <div className="message-content">
-                    <div className="markdown-content">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
-                    </div>
+                  <div className="message-header">
+                    <div className="message-label">You</div>
+                    {editingIndex !== index && (
+                      <button
+                        className="edit-button"
+                        onClick={() => handleEdit(index, msg.content)}
+                        title="Edit message (Ctrl/Cmd + Enter to save, Esc to cancel)"
+                      >
+                        ✏️
+                      </button>
+                    )}
                   </div>
+                  {editingIndex === index ? (
+                    <div className="edit-mode">
+                      <textarea
+                        className="edit-textarea"
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        onKeyDown={(e) => handleEditKeyDown(e, index)}
+                        rows={4}
+                        autoFocus
+                      />
+                      <div className="edit-actions">
+                        <button
+                          className="save-button"
+                          onClick={() => handleSaveEdit(index)}
+                          disabled={!editContent.trim()}
+                        >
+                          Save
+                        </button>
+                        <button
+                          className="cancel-button"
+                          onClick={handleCancelEdit}
+                        >
+                          Cancel
+                        </button>
+                        <span className="edit-hint">Ctrl/Cmd+Enter to save, Esc to cancel</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="message-content">
+                      <div className="markdown-content">
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="assistant-message">
