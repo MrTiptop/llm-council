@@ -1,7 +1,7 @@
 """3-stage LLM Council orchestration."""
 
 import re
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional
 from .openrouter import query_models_parallel, query_model
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
 from .constants import (
@@ -127,7 +127,8 @@ Now provide your evaluation and ranking:"""
 async def stage3_synthesize_final(
     user_query: str,
     stage1_results: List[Dict[str, Any]],
-    stage2_results: List[Dict[str, Any]]
+    stage2_results: List[Dict[str, Any]],
+    chairman_model: Optional[str] = None
 ) -> Dict[str, Any]:
     """
     Stage 3: Chairman synthesizes final response.
@@ -136,6 +137,7 @@ async def stage3_synthesize_final(
         user_query: The original user query
         stage1_results: Individual model responses from Stage 1
         stage2_results: Rankings from Stage 2
+        chairman_model: Optional chairman model override (defaults to CHAIRMAN_MODEL)
 
     Returns:
         Dict with 'model' and 'response' keys
@@ -170,18 +172,21 @@ Provide a clear, well-reasoned final answer that represents the council's collec
 
     messages = [{"role": "user", "content": chairman_prompt}]
 
+    # Use provided chairman model or fall back to default
+    selected_chairman = chairman_model or CHAIRMAN_MODEL
+
     # Query the chairman model
-    response = await query_model(CHAIRMAN_MODEL, messages)
+    response = await query_model(selected_chairman, messages)
 
     if response is None:
         # Fallback if chairman fails
         return {
-            "model": CHAIRMAN_MODEL,
+            "model": selected_chairman,
             "response": ERROR_CHAIRMAN_FAILED
         }
 
     return {
-        "model": CHAIRMAN_MODEL,
+        "model": selected_chairman,
         "response": response.get('content', '')
     }
 
@@ -302,12 +307,13 @@ Title:"""
     return title
 
 
-async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
+async def run_full_council(user_query: str, chairman_model: Optional[str] = None) -> Tuple[List, List, Dict, Dict]:
     """
     Run the complete 3-stage council process.
 
     Args:
         user_query: The user's question
+        chairman_model: Optional chairman model override
 
     Returns:
         Tuple of (stage1_results, stage2_results, stage3_result, metadata)
@@ -332,7 +338,8 @@ async def run_full_council(user_query: str) -> Tuple[List, List, Dict, Dict]:
     stage3_result = await stage3_synthesize_final(
         user_query,
         stage1_results,
-        stage2_results
+        stage2_results,
+        chairman_model=chairman_model
     )
 
     # Prepare metadata

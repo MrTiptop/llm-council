@@ -8,12 +8,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, field_validator
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 from . import storage
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
 from .constants import MAX_MESSAGE_LENGTH, MIN_MESSAGE_LENGTH
-from .config import CORS_ORIGINS
+from .config import CORS_ORIGINS, COUNCIL_MODELS, CHAIRMAN_MODEL
 
 # Configure logging
 logging.basicConfig(
@@ -42,6 +42,7 @@ class CreateConversationRequest(BaseModel):
 class SendMessageRequest(BaseModel):
     """Request to send a message in a conversation."""
     content: str
+    chairman_model: Optional[str] = None  # Optional chairman override
     
     @field_validator('content')
     @classmethod
@@ -76,6 +77,16 @@ class Conversation(BaseModel):
 async def root():
     """Health check endpoint."""
     return {"status": "ok", "service": "LLM Council API"}
+
+
+@app.get("/api/config")
+async def get_config():
+    """Get current configuration (models, chairman, etc.)."""
+    return {
+        "council_models": COUNCIL_MODELS,
+        "chairman_model": CHAIRMAN_MODEL,
+        "available_models": COUNCIL_MODELS + [CHAIRMAN_MODEL] if CHAIRMAN_MODEL not in COUNCIL_MODELS else COUNCIL_MODELS
+    }
 
 
 @app.get("/api/conversations", response_model=List[ConversationMetadata])
@@ -138,9 +149,11 @@ async def send_message(conversation_id: str, request: SendMessageRequest):
         title = await generate_conversation_title(request.content)
         storage.update_conversation_title(conversation_id, title)
 
-    # Run the 3-stage council process
+    # Run the 3-stage council process with optional chairman override
+    chairman = request.chairman_model or CHAIRMAN_MODEL
     stage1_results, stage2_results, stage3_result, metadata = await run_full_council(
-        request.content
+        request.content,
+        chairman_model=chairman
     )
 
     # Add assistant message with all stages
@@ -196,8 +209,9 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
             yield f"data: {json.dumps({'type': 'stage2_complete', 'data': stage2_results, 'metadata': {'label_to_model': label_to_model, 'aggregate_rankings': aggregate_rankings}})}\n\n"
 
             # Stage 3: Synthesize final answer
+            chairman = request.chairman_model or CHAIRMAN_MODEL
             yield f"data: {json.dumps({'type': 'stage3_start'})}\n\n"
-            stage3_result = await stage3_synthesize_final(request.content, stage1_results, stage2_results)
+            stage3_result = await stage3_synthesize_final(request.content, stage1_results, stage2_results, chairman_model=chairman)
             yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
 
             # Wait for title generation if it was started

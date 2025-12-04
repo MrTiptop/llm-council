@@ -7,14 +7,42 @@ export default function Sidebar({
   onSelectConversation,
   onNewConversation,
   onDeleteConversation,
+  chairmanModel,
+  availableModels,
+  onChairmanChange,
 }) {
   return (
     <div className="sidebar">
       <div className="sidebar-header">
-        <h1>LLM Council</h1>
-        <button className="new-conversation-btn" onClick={onNewConversation}>
-          + New Conversation
-        </button>
+        <div className="logo-container">
+          <img src="/logo.png" alt="D3LT4 AI Logo" className="logo-icon" />
+        </div>
+        
+        <div className="header-controls">
+          <button className="new-conversation-btn" onClick={onNewConversation}>
+            + New Conversation
+          </button>
+          
+          {availableModels.length > 0 && (
+            <div className="chairman-selector">
+              <label htmlFor="chairman-select" className="chairman-label">
+                CHAIRMAN:
+              </label>
+              <select
+                id="chairman-select"
+                className="chairman-select"
+                value={chairmanModel || ''}
+                onChange={(e) => onChairmanChange(e.target.value)}
+              >
+                {availableModels.map((model) => (
+                  <option key={model} value={model}>
+                    {model.split('/')[1] || model}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="conversation-list">

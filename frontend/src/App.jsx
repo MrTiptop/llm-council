@@ -11,11 +11,24 @@ function App() {
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [chairmanModel, setChairmanModel] = useState(null);
+  const [availableModels, setAvailableModels] = useState([]);
 
-  // Load conversations on mount
+  // Load conversations and config on mount
   useEffect(() => {
     loadConversations();
+    loadConfig();
   }, []);
+
+  const loadConfig = async () => {
+    try {
+      const config = await api.getConfig();
+      setAvailableModels(config.available_models || []);
+      setChairmanModel(config.chairman_model || null);
+    } catch (error) {
+      console.error('Failed to load config:', error);
+    }
+  };
 
   // Load conversation details when selected
   useEffect(() => {
@@ -110,7 +123,7 @@ function App() {
         messages: [...prev.messages, assistantMessage],
       }));
 
-      // Send message with streaming
+      // Send message with streaming (include chairman model if selected)
       await api.sendMessageStream(currentConversationId, content, (eventType, event) => {
         switch (eventType) {
           case 'stage1_start':
@@ -191,7 +204,7 @@ function App() {
           default:
             console.log('Unknown event type:', eventType);
         }
-      });
+      }, chairmanModel);
     } catch (error) {
       console.error('Failed to send message:', error);
       // Show user-friendly error message
@@ -221,11 +234,15 @@ function App() {
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
+        chairmanModel={chairmanModel}
+        availableModels={availableModels}
+        onChairmanChange={setChairmanModel}
       />
       <ChatInterface
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
+        chairmanModel={chairmanModel}
       />
     </div>
   );

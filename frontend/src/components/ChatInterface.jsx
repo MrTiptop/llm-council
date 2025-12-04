@@ -9,6 +9,7 @@ export default function ChatInterface({
   conversation,
   onSendMessage,
   isLoading,
+  chairmanModel,
 }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
@@ -41,7 +42,8 @@ export default function ChatInterface({
     return (
       <div className="chat-interface">
         <div className="empty-state">
-          <h2>Welcome to LLM Council</h2>
+          <img src="/logo.png" alt="D3LT4 AI Logo" className="empty-state-logo" />
+          <h2>Welcome to D3LT4 AI Council</h2>
           <p>Create a new conversation to get started</p>
         </div>
       </div>
@@ -54,7 +56,7 @@ export default function ChatInterface({
         {conversation.messages.length === 0 ? (
           <div className="empty-state">
             <h2>Start a conversation</h2>
-            <p>Ask a question to consult the LLM Council</p>
+            <p>Ask a question to consult the D3LT4 AI Council</p>
           </div>
         ) : (
           conversation.messages.map((msg, index) => {

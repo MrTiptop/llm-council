@@ -5,6 +5,13 @@
 echo "Starting LLM Council..."
 echo ""
 
+# Add uv to PATH if it exists in common locations
+if [ -f "$HOME/.local/bin/uv" ]; then
+    export PATH="$HOME/.local/bin:$PATH"
+elif [ -f "$HOME/.cargo/bin/uv" ]; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
+
 # Start backend
 echo "Starting backend on http://localhost:8001..."
 uv run python -m backend.main &
