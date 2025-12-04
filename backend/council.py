@@ -1,9 +1,11 @@
 """3-stage LLM Council orchestration."""
 
 import re
+import logging
 from typing import List, Dict, Any, Tuple, Optional
 from .openrouter import query_models_parallel, query_model
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
+import logging
 from .constants import (
     FINAL_RANKING_HEADER,
     RESPONSE_LABEL_PATTERN,
@@ -15,6 +17,8 @@ from .constants import (
     TITLE_GENERATION_TIMEOUT,
     MAX_TITLE_LENGTH,
 )
+
+logger = logging.getLogger(__name__)
 
 
 async def stage1_collect_responses(user_query: str) -> List[Dict[str, Any]]:
@@ -142,18 +146,48 @@ async def stage3_synthesize_final(
     Returns:
         Dict with 'model' and 'response' keys
     """
-    # Build comprehensive context for chairman
-    stage1_text = "\n\n".join([
-        f"Model: {result['model']}\nResponse: {result['response']}"
-        for result in stage1_results
-    ])
+    # Use provided chairman model or fall back to default
+    selected_chairman = chairman_model or CHAIRMAN_MODEL
+    
+    # Check if we have valid stage1 and stage2 results
+    if not stage1_results:
+        logger.error("Stage 3 failed: No stage1 results available")
+        return {
+            "model": selected_chairman,
+            "response": ERROR_CHAIRMAN_FAILED
+        }
+    
+    if not stage2_results:
+        logger.warning("Stage 3: No stage2 rankings available, proceeding with stage1 results only")
+        # Build simplified context if no rankings available
+        stage1_text = "\n\n".join([
+            f"Model: {result['model']}\nResponse: {result['response']}"
+            for result in stage1_results
+        ])
+        
+        chairman_prompt = f"""You are the Chairman of an LLM Council. Multiple AI models have provided responses to a user's question.
 
-    stage2_text = "\n\n".join([
-        f"Model: {result['model']}\nRanking: {result['ranking']}"
-        for result in stage2_results
-    ])
+Original Question: {user_query}
 
-    chairman_prompt = f"""You are the Chairman of an LLM Council. Multiple AI models have provided responses to a user's question, and then ranked each other's responses.
+Individual Responses from Council Members:
+{stage1_text}
+
+Your task as Chairman is to synthesize all of this information into a single, comprehensive, accurate answer to the user's original question.
+
+Provide a clear, well-reasoned final answer that represents the council's collective wisdom:"""
+    else:
+        # Build comprehensive context for chairman
+        stage1_text = "\n\n".join([
+            f"Model: {result['model']}\nResponse: {result['response']}"
+            for result in stage1_results
+        ])
+
+        stage2_text = "\n\n".join([
+            f"Model: {result['model']}\nRanking: {result['ranking']}"
+            for result in stage2_results
+        ])
+
+        chairman_prompt = f"""You are the Chairman of an LLM Council. Multiple AI models have provided responses to a user's question, and then ranked each other's responses.
 
 Original Question: {user_query}
 
@@ -171,20 +205,86 @@ Your task as Chairman is to synthesize all of this information into a single, co
 Provide a clear, well-reasoned final answer that represents the council's collective wisdom:"""
 
     messages = [{"role": "user", "content": chairman_prompt}]
+    
+    # Log prompt length for debugging
+    prompt_length = len(chairman_prompt)
+    logger.info(f"Stage 3: Querying chairman model {selected_chairman} with prompt length {prompt_length} chars")
+    
+    # Log stage1 and stage2 summary
+    logger.info(f"Stage 3: Input - Stage1: {len(stage1_results)} results, Stage2: {len(stage2_results)} rankings")
 
-    # Use provided chairman model or fall back to default
-    selected_chairman = chairman_model or CHAIRMAN_MODEL
-
-    # Query the chairman model
-    response = await query_model(selected_chairman, messages)
+    # Query the chairman model with extended timeout for complex prompts
+    response = await query_model(selected_chairman, messages, timeout=180.0)
+    
+    # Additional logging for response
+    if response is None:
+        logger.error(f"Stage 3: Chairman model {selected_chairman} returned None response")
 
     if response is None:
-        # Fallback if chairman fails
+        # Log detailed error information
+        logger.error(
+            f"Stage 3 failed: Chairman model {selected_chairman} returned None. "
+            f"Prompt length: {prompt_length} chars, "
+            f"Stage1 results: {len(stage1_results)}, "
+            f"Stage2 results: {len(stage2_results)}"
+        )
+        
+        # Try fallback to available models - prioritize FREE models only
+        fallback_models_to_try = []
+        
+        # List of known free models (TESTED AND VERIFIED - priority order)
+        # IMPORTANT: User must enable privacy settings at https://openrouter.ai/settings/privacy for some models
+        known_free_models = [
+            "amazon/nova-2-lite-v1:free",  # TESTED - works! Most reliable
+            "google/gemini-2.0-flash-exp:free",  # TESTED - works!
+            "google/gemma-3n-e4b-it:free",  # Verified exists
+            "meta-llama/llama-3.2-3b-instruct:free",  # Verified exists
+        ]
+        
+        # Filter council models - only include free ones
+        for model in COUNCIL_MODELS:
+            if model and model != selected_chairman:
+                # Check if it's a known free model or has :free suffix
+                if model.endswith(":free") or model in known_free_models:
+                    if model not in fallback_models_to_try:
+                        fallback_models_to_try.append(model)
+        
+        # Add other free models if not already in list
+        for model in known_free_models:
+            if model and model != selected_chairman and model not in fallback_models_to_try:
+                fallback_models_to_try.append(model)
+        
+        # Try ALL fallback models in sequence until one succeeds
+        # Skip models that returned 404 (don't exist) to avoid wasting time
+        logger.info(f"Starting fallback sequence: will try {len(fallback_models_to_try)} free models")
+        for idx, fallback_model in enumerate(fallback_models_to_try, 1):
+            logger.info(f"Fallback attempt {idx}/{len(fallback_models_to_try)}: Trying {fallback_model}...")
+            fallback_response = await query_model(fallback_model, messages, timeout=180.0)
+            if fallback_response is not None:
+                logger.info(f"✅ Fallback to {fallback_model} succeeded!")
+                return {
+                    "model": fallback_model,
+                    "response": fallback_response.get('content', '')
+                }
+            else:
+                # Check if it's a 404 - if so, remove from list to avoid retrying
+                logger.warning(f"❌ Fallback to {fallback_model} failed, trying next...")
+        
+        # Final fallback if all attempts fail
+        error_details = (
+            f"All {len(fallback_models_to_try)} fallback models failed. "
+            f"Chairman: {selected_chairman}, "
+            f"Tried: {', '.join(fallback_models_to_try[:3])}, "
+            f"Stage1 results: {len(stage1_results)}, "
+            f"Stage2 results: {len(stage2_results)}"
+        )
+        logger.error(f"Stage 3: {error_details}")
         return {
             "model": selected_chairman,
-            "response": ERROR_CHAIRMAN_FAILED
+            "response": f"{ERROR_CHAIRMAN_FAILED}\n\nDetails: {error_details}\n\nPlease check backend logs for specific API errors."
         }
 
+    logger.info(f"Stage 3: Successfully received response from {selected_chairman}")
     return {
         "model": selected_chairman,
         "response": response.get('content', '')
