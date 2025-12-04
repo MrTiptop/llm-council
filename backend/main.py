@@ -11,9 +11,11 @@ from pydantic import BaseModel, field_validator
 from typing import List, Dict, Any, Optional
 
 from . import storage
+from . import settings as settings_module
 from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
 from .constants import MAX_MESSAGE_LENGTH, MIN_MESSAGE_LENGTH
-from .config import CORS_ORIGINS, COUNCIL_MODELS, CHAIRMAN_MODEL
+from .config import CORS_ORIGINS
+import os
 
 # Configure logging
 logging.basicConfig(
@@ -82,11 +84,65 @@ async def root():
 @app.get("/api/config")
 async def get_config():
     """Get current configuration (models, chairman, etc.)."""
+    settings = settings_module.load_settings()
+    council_models = settings.get("council_models", [])
+    chairman_model = settings.get("chairman_model", "")
+    available_models = list(set(council_models + [chairman_model])) if chairman_model else council_models
     return {
-        "council_models": COUNCIL_MODELS,
-        "chairman_model": CHAIRMAN_MODEL,
-        "available_models": COUNCIL_MODELS + [CHAIRMAN_MODEL] if CHAIRMAN_MODEL not in COUNCIL_MODELS else COUNCIL_MODELS
+        "council_models": council_models,
+        "chairman_model": chairman_model,
+        "available_models": available_models
     }
+
+
+@app.get("/api/settings")
+async def get_settings():
+    """Get current settings."""
+    settings = settings_module.load_settings()
+    # Don't return the API key in the response
+    safe_settings = {k: v for k, v in settings.items() if k != "openrouter_api_key"}
+    safe_settings["api_key_configured"] = bool(settings.get("openrouter_api_key")) or bool(os.getenv("OPENROUTER_API_KEY"))
+    
+    # Fetch models dynamically from OpenRouter API
+    try:
+        safe_settings["available_models"] = await settings_module.fetch_models_from_openrouter()
+    except Exception as e:
+        logger.warning(f"Failed to fetch models from OpenRouter, using fallback: {e}")
+        safe_settings["available_models"] = settings_module.get_fallback_models()
+    
+    return safe_settings
+
+
+class UpdateSettingsRequest(BaseModel):
+    """Request to update settings."""
+    council_models: Optional[List[str]] = None
+    chairman_model: Optional[str] = None
+    openrouter_api_key: Optional[str] = None
+
+
+@app.put("/api/settings")
+async def update_settings(request: UpdateSettingsRequest):
+    """Update settings."""
+    current_settings = settings_module.load_settings()
+    
+    # Update settings
+    if request.council_models is not None:
+        current_settings["council_models"] = request.council_models
+    if request.chairman_model is not None:
+        current_settings["chairman_model"] = request.chairman_model
+    if request.openrouter_api_key is not None:
+        current_settings["openrouter_api_key"] = request.openrouter_api_key
+        # Also update .env file
+        settings_module.update_api_key_in_env(request.openrouter_api_key)
+        # Update the config module's API key
+        from .config import OPENROUTER_API_KEY
+        os.environ["OPENROUTER_API_KEY"] = request.openrouter_api_key
+    
+    # Save settings
+    if settings_module.save_settings(current_settings):
+        return {"status": "success", "message": "Settings updated successfully"}
+    else:
+        raise HTTPException(status_code=500, detail="Failed to save settings")
 
 
 @app.get("/api/conversations", response_model=List[ConversationMetadata])
@@ -125,6 +181,24 @@ async def delete_conversation(conversation_id: str):
     except Exception as e:
         logger.error(f"Error deleting conversation {conversation_id}: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to delete conversation")
+
+
+@app.put("/api/conversations/{conversation_id}/messages/{message_index}")
+async def update_message(conversation_id: str, message_index: int, request: SendMessageRequest):
+    """Update a user message and remove subsequent assistant messages."""
+    try:
+        storage.update_user_message(conversation_id, message_index, request.content)
+        conversation = storage.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        return conversation
+    except IndexError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error updating message {message_index} in conversation {conversation_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to update message")
 
 
 @app.post("/api/conversations/{conversation_id}/message")

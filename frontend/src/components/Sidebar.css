@@ -38,7 +38,8 @@
   background: #202539;
 }
 
-.new-conversation-btn {
+.new-conversation-btn,
+.settings-btn {
   width: 100%;
   padding: 12px;
   background: #4a90e2;
@@ -49,12 +50,23 @@
   font-size: 14px;
   font-weight: 600;
   transition: background 0.2s;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 }
 
 .new-conversation-btn:hover {
   background: #357abd;
   border-color: #357abd;
+}
+
+.settings-btn {
+  background: #666;
+  border-color: #666;
+  font-size: 16px;
+}
+
+.settings-btn:hover {
+  background: #555;
+  border-color: #555;
 }
 
 .chairman-selector {

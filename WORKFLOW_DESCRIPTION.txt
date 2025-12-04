@@ -1,0 +1,11 @@
+D3LT4 AI Council - Workflow Description for Image Creation
+
+Stage 1 - Individual Responses: Multiple AI models (Google Gemini, Amazon Nova, Claude, Meta Llama, Google Gemma) sit around a futuristic conference table. Each model independently responds to a user's question displayed at the bottom. Their responses flow upward as parallel streams.
+
+Stage 2 - Peer Review: The anonymized responses (labeled Response A, B, C, etc.) are reviewed by each model. Models rank the responses with star ratings, evaluating quality without knowing which model wrote which response.
+
+Stage 3 - Final Synthesis: A chairman model (distinguished with a crown icon) at the head of the table synthesizes all the individual responses and rankings into a single, comprehensive final answer. The final answer flows back down to the user.
+
+Visual Flow: User question → Conference table with 5 AI models + 1 chairman → Stage 1 responses flow up → Stage 2 rankings → Stage 3 final synthesis flows down → Final answer to user.
+
+Style: Modern, tech-focused illustration with glowing circuit patterns on the table, distinct colored icons for each vendor (Google blue, Amazon orange, Claude terracotta, Meta blue, Gemma red), clean white boxes for each stage, and connecting arrows showing the flow.

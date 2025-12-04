@@ -97,6 +97,64 @@ export const api = {
   },
 
   /**
+   * Update a user message in a conversation.
+   */
+  async updateMessage(conversationId, messageIndex, content) {
+    const response = await fetch(
+      `${API_BASE}/api/conversations/${conversationId}/messages/${messageIndex}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ content }),
+      }
+    );
+    if (!response.ok) {
+      let errorDetail = 'Failed to update message';
+      try {
+        const error = await response.json();
+        errorDetail = error.detail || error.message || errorDetail;
+      } catch (e) {
+        // If response isn't JSON, try to get text
+        const text = await response.text().catch(() => '');
+        if (text) errorDetail = text;
+      }
+      throw new Error(errorDetail);
+    }
+    return response.json();
+  },
+
+  /**
+   * Get current settings.
+   */
+  async getSettings() {
+    const response = await fetch(`${API_BASE}/api/settings`);
+    if (!response.ok) {
+      throw new Error('Failed to get settings');
+    }
+    return response.json();
+  },
+
+  /**
+   * Update settings.
+   */
+  async updateSettings(settings) {
+    const response = await fetch(`${API_BASE}/api/settings`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(settings),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: 'Failed to update settings' }));
+      throw new Error(error.detail || 'Failed to update settings');
+    }
+    return response.json();
+  },
+
+  /**
    * Send a message and receive streaming updates.
    * @param {string} conversationId - The conversation ID
    * @param {string} content - The message content

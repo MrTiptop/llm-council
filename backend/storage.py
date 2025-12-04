@@ -264,6 +264,42 @@ def update_conversation_title(conversation_id: str, title: str):
     save_conversation(conversation)
 
 
+def update_user_message(conversation_id: str, message_index: int, new_content: str):
+    """
+    Update a user message in a conversation.
+
+    Args:
+        conversation_id: Conversation identifier
+        message_index: Index of the message to update (0-based)
+        new_content: New content for the message
+        
+    Raises:
+        ValueError: If conversation not found or invalid message index
+        IndexError: If message_index is out of range
+    """
+    conversation = get_conversation(conversation_id)
+    if conversation is None:
+        raise ValueError(f"Conversation {conversation_id} not found")
+    
+    messages = conversation.get("messages", [])
+    if message_index < 0 or message_index >= len(messages):
+        raise IndexError(f"Message index {message_index} out of range (0-{len(messages)-1})")
+    
+    message = messages[message_index]
+    if message.get("role") != "user":
+        raise ValueError(f"Message at index {message_index} is not a user message")
+    
+    # Update the message content
+    message["content"] = new_content
+    
+    # If there's an assistant message after this user message, remove it and all subsequent messages
+    # (since they were generated based on the old prompt)
+    if message_index + 1 < len(messages):
+        conversation["messages"] = messages[:message_index + 1]
+    
+    save_conversation(conversation)
+
+
 def delete_conversation(conversation_id: str) -> bool:
     """
     Delete a conversation from storage.

@@ -10,6 +10,7 @@ export default function Sidebar({
   chairmanModel,
   availableModels,
   onChairmanChange,
+  onOpenSettings,
 }) {
   return (
     <div className="sidebar">
@@ -22,6 +23,12 @@ export default function Sidebar({
           <button className="new-conversation-btn" onClick={onNewConversation}>
             + New Conversation
           </button>
+          
+          {onOpenSettings && (
+            <button className="settings-btn" onClick={onOpenSettings} title="Settings">
+              ⚙️ Settings
+            </button>
+          )}
           
           {availableModels.length > 0 && (
             <div className="chairman-selector">

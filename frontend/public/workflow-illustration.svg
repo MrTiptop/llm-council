@@ -1,0 +1,178 @@
+<svg width="1200" height="800" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#f8f9fa;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#e9ecef;stop-opacity:1" />
+    </linearGradient>
+    
+    <linearGradient id="tableGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#1a1d29;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#0f1117;stop-opacity:1" />
+    </linearGradient>
+    
+    <pattern id="circuitPattern" x="0" y="0" width="60" height="60" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.5" fill="#4a90e2" opacity="0.6"/>
+      <circle cx="50" cy="50" r="1.5" fill="#4a90e2" opacity="0.6"/>
+      <line x1="10" y1="10" x2="50" y2="50" stroke="#4a90e2" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
+    
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="800" fill="url(#bgGradient)"/>
+  
+  <!-- Title -->
+  <text x="600" y="60" font-family="Arial, sans-serif" font-size="48" font-weight="bold" fill="#1a1d29" text-anchor="middle">D3LT4 AI Council</text>
+  <text x="600" y="95" font-family="Arial, sans-serif" font-size="20" fill="#666" text-anchor="middle">Multi-Model AI Advisory System</text>
+  
+  <!-- Stage 1: Individual Responses -->
+  <g id="stage1">
+    <rect x="50" y="140" width="330" height="200" fill="#ffffff" stroke="#4a90e2" stroke-width="2" rx="12" opacity="0.95"/>
+    <text x="215" y="170" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1a1d29" text-anchor="middle">Stage 1: Individual Responses</text>
+    <text x="215" y="195" font-family="Arial, sans-serif" font-size="14" fill="#666" text-anchor="middle">Council models respond in parallel</text>
+    
+    <!-- Stage 1 Models - All centered at cy="240" -->
+    <!-- Google Gemini -->
+    <circle cx="120" cy="240" r="30" fill="#ffffff" stroke="#4285f4" stroke-width="3" filter="url(#glow)"/>
+    <circle cx="120" cy="240" r="22" fill="#4285f4" opacity="0.1"/>
+    <text x="120" y="247" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#4285f4" text-anchor="middle">G</text>
+    <text x="120" y="285" font-family="Arial, sans-serif" font-size="11" fill="#4285f4" text-anchor="middle" font-weight="500">Google</text>
+    
+    <!-- Amazon Nova -->
+    <rect x="195" y="210" width="40" height="40" rx="8" fill="#ffffff" stroke="#ff9900" stroke-width="3" filter="url(#glow)"/>
+    <path d="M 215 230 L 220 240 L 225 230" stroke="#ff9900" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <text x="215" y="285" font-family="Arial, sans-serif" font-size="11" fill="#ff9900" text-anchor="middle" font-weight="500">Amazon</text>
+    
+    <!-- Claude (Anthropic) -->
+    <circle cx="310" cy="240" r="30" fill="#ffffff" stroke="#d97757" stroke-width="3" filter="url(#glow)"/>
+    <circle cx="310" cy="240" r="20" fill="none" stroke="#d97757" stroke-width="2.5" stroke-dasharray="3,3"/>
+    <text x="310" y="247" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#d97757" text-anchor="middle">C</text>
+    <text x="310" y="285" font-family="Arial, sans-serif" font-size="11" fill="#d97757" text-anchor="middle" font-weight="500">Claude</text>
+    
+    <!-- Arrows from Stage 1 to Stage 2 -->
+    <path d="M 380 240 L 420 300" stroke="#4a90e2" stroke-width="3" fill="none" marker-end="url(#arrowhead)"/>
+  </g>
+  
+  <!-- Stage 2: Peer Review -->
+  <g id="stage2">
+    <rect x="430" y="140" width="330" height="200" fill="#ffffff" stroke="#4a90e2" stroke-width="2" rx="12" opacity="0.95"/>
+    <text x="595" y="170" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1a1d29" text-anchor="middle">Stage 2: Peer Review</text>
+    <text x="595" y="195" font-family="Arial, sans-serif" font-size="14" fill="#666" text-anchor="middle">Each model ranks anonymized responses</text>
+    
+    <!-- Ranking visualization -->
+    <rect x="460" y="220" width="270" height="100" fill="#f8f9fa" stroke="#ddd" stroke-width="1" rx="8"/>
+    <text x="595" y="240" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#666" text-anchor="middle">Response Rankings:</text>
+    <text x="480" y="260" font-family="Arial, sans-serif" font-size="11" fill="#666">Response A: ★★★★☆</text>
+    <text x="480" y="280" font-family="Arial, sans-serif" font-size="11" fill="#666">Response B: ★★★☆☆</text>
+    <text x="480" y="300" font-family="Arial, sans-serif" font-size="11" fill="#666">Response C: ★★★★★</text>
+    
+    <!-- Arrows from Stage 2 to Stage 3 -->
+    <path d="M 760 240 L 800 300" stroke="#4a90e2" stroke-width="3" fill="none" marker-end="url(#arrowhead)"/>
+  </g>
+  
+  <!-- Stage 3: Final Synthesis -->
+  <g id="stage3">
+    <rect x="810" y="140" width="330" height="200" fill="#ffffff" stroke="#4a90e2" stroke-width="2" rx="12" opacity="0.95"/>
+    <text x="975" y="170" font-family="Arial, sans-serif" font-size="18" font-weight="bold" fill="#1a1d29" text-anchor="middle">Stage 3: Final Synthesis</text>
+    <text x="975" y="195" font-family="Arial, sans-serif" font-size="14" fill="#666" text-anchor="middle">Chairman synthesizes final answer</text>
+    
+    <!-- Chairman model -->
+    <circle cx="975" cy="250" r="35" fill="#ffffff" stroke="#4a90e2" stroke-width="4" filter="url(#glow)"/>
+    <text x="975" y="260" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#4a90e2" text-anchor="middle">👑</text>
+    
+    <!-- Final answer visualization -->
+    <rect x="840" y="300" width="270" height="30" fill="#e8f5e9" stroke="#4caf50" stroke-width="1" rx="6"/>
+    <text x="975" y="320" font-family="Arial, sans-serif" font-size="12" fill="#2e7d32" text-anchor="middle" font-weight="500">Final Answer</text>
+  </g>
+  
+  <!-- Conference Table (Bottom Section) -->
+  <ellipse cx="600" cy="550" rx="480" ry="120" fill="url(#tableGradient)" stroke="#4a90e2" stroke-width="2" opacity="0.9"/>
+  <ellipse cx="600" cy="550" rx="480" ry="120" fill="url(#circuitPattern)" opacity="0.4"/>
+  
+  <!-- AI Figures around table -->
+  <!-- Left side - Council Models -->
+  <g id="council-models">
+    <!-- Model 1 - Google Gemini -->
+    <rect x="260" y="480" width="80" height="100" fill="#1a1d29" rx="8"/>
+    <circle cx="300" cy="510" r="22" fill="#ffffff" stroke="#4285f4" stroke-width="2.5" filter="url(#glow)"/>
+    <circle cx="300" cy="510" r="16" fill="#4285f4" opacity="0.15"/>
+    <text x="300" y="517" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#4285f4" text-anchor="middle">G</text>
+    <text x="300" y="565" font-family="Arial, sans-serif" font-size="10" fill="#4285f4" text-anchor="middle" font-weight="500">Gemini</text>
+    
+    <!-- Model 2 - Amazon Nova -->
+    <rect x="360" y="480" width="80" height="100" fill="#1a1d29" rx="8"/>
+    <rect x="380" y="500" width="40" height="40" rx="6" fill="#ffffff" stroke="#ff9900" stroke-width="2.5" filter="url(#glow)"/>
+    <path d="M 400 520 L 405 530 L 410 520" stroke="#ff9900" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <text x="400" y="565" font-family="Arial, sans-serif" font-size="10" fill="#ff9900" text-anchor="middle" font-weight="500">Nova</text>
+    
+    <!-- Model 3 - Claude (Anthropic) -->
+    <rect x="460" y="480" width="80" height="100" fill="#1a1d29" rx="8"/>
+    <circle cx="500" cy="510" r="22" fill="#ffffff" stroke="#d97757" stroke-width="2.5" filter="url(#glow)"/>
+    <circle cx="500" cy="510" r="16" fill="none" stroke="#d97757" stroke-width="2" stroke-dasharray="3,3"/>
+    <text x="500" y="517" font-family="Arial, sans-serif" font-size="16" font-weight="bold" fill="#d97757" text-anchor="middle">C</text>
+    <text x="500" y="565" font-family="Arial, sans-serif" font-size="10" fill="#d97757" text-anchor="middle" font-weight="500">Claude</text>
+    
+    <!-- Right side - Council Models -->
+    <!-- Model 4 - Meta Llama -->
+    <rect x="700" y="480" width="80" height="100" fill="#1a1d29" rx="8"/>
+    <circle cx="740" cy="510" r="22" fill="#ffffff" stroke="#0868ac" stroke-width="2.5" filter="url(#glow)"/>
+    <!-- Simple infinity symbol for Meta -->
+    <path d="M 730 510 Q 735 505 740 510 Q 745 515 740 510 Q 735 505 740 510" stroke="#0868ac" stroke-width="2" fill="none"/>
+    <text x="740" y="517" font-family="Arial, sans-serif" font-size="12" font-weight="bold" fill="#0868ac" text-anchor="middle">∞</text>
+    <text x="740" y="565" font-family="Arial, sans-serif" font-size="10" fill="#0868ac" text-anchor="middle" font-weight="500">Llama</text>
+    
+    <!-- Model 5 - Google Gemma -->
+    <rect x="800" y="480" width="80" height="100" fill="#1a1d29" rx="8"/>
+    <polygon points="840,490 860,490 850,510 860,530 840,530 850,510" fill="#ffffff" stroke="#ea4335" stroke-width="2.5" filter="url(#glow)"/>
+    <text x="840" y="515" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#ea4335" text-anchor="middle">G</text>
+    <text x="840" y="565" font-family="Arial, sans-serif" font-size="10" fill="#ea4335" text-anchor="middle" font-weight="500">Gemma</text>
+  </g>
+  
+  <!-- Chairman at head of table -->
+  <g id="chairman">
+    <rect x="570" y="420" width="60" height="100" fill="#1a1d29" rx="8"/>
+    <circle cx="600" cy="450" r="22" fill="#ffffff" stroke="#4a90e2" stroke-width="3" filter="url(#glow)"/>
+    <text x="600" y="460" font-family="Arial, sans-serif" font-size="18" text-anchor="middle">👑</text>
+    <text x="600" y="535" font-family="Arial, sans-serif" font-size="11" fill="#4a90e2" text-anchor="middle" font-weight="bold">Chairman</text>
+  </g>
+  
+  <!-- Connection lines from table to stages -->
+  <!-- From council models to Stage 1 -->
+  <path d="M 300 480 Q 300 380 120 240" stroke="#4285f4" stroke-width="2" fill="none" opacity="0.3" stroke-dasharray="5,5"/>
+  <path d="M 400 480 Q 400 380 215 240" stroke="#ff9900" stroke-width="2" fill="none" opacity="0.3" stroke-dasharray="5,5"/>
+  <path d="M 500 480 Q 500 380 310 240" stroke="#d97757" stroke-width="2" fill="none" opacity="0.3" stroke-dasharray="5,5"/>
+  
+  <!-- From chairman to Stage 3 -->
+  <path d="M 600 420 Q 800 300 975 250" stroke="#4a90e2" stroke-width="3" fill="none" opacity="0.5"/>
+  
+  <!-- User input at bottom -->
+  <g id="user-input">
+    <rect x="400" y="650" width="400" height="80" fill="#ffffff" stroke="#4a90e2" stroke-width="2" rx="12" opacity="0.95"/>
+    <text x="600" y="680" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#1a1d29" text-anchor="middle">User Question</text>
+    <text x="600" y="705" font-family="Arial, sans-serif" font-size="12" fill="#666" text-anchor="middle" font-style="italic">"What are the key differences..."</text>
+    
+    <!-- Arrow from user to table -->
+    <path d="M 600 650 L 600 580" stroke="#666" stroke-width="2" fill="none" marker-end="url(#arrowhead)" opacity="0.5"/>
+  </g>
+  
+  <!-- Arrow marker definition -->
+  <defs>
+    <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <polygon points="0 0, 10 3, 0 6" fill="#4a90e2" />
+    </marker>
+  </defs>
+  
+  <!-- Process flow labels -->
+  <g>
+    <text x="600" y="760" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#1a1d29" text-anchor="middle">Workflow:</text>
+    <text x="600" y="785" font-family="Arial, sans-serif" font-size="13" fill="#666" text-anchor="middle">1. Multiple AI models provide independent responses → 2. Models review and rank responses → 3. Chairman synthesizes final answer</text>
+  </g>
+</svg>
+

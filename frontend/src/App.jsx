@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatInterface from './components/ChatInterface';
 import ErrorToast from './components/ErrorToast';
+import Settings from './components/Settings';
 import { api } from './api';
 import './App.css';
 
@@ -13,6 +14,7 @@ function App() {
   const [error, setError] = useState(null);
   const [chairmanModel, setChairmanModel] = useState(null);
   const [availableModels, setAvailableModels] = useState([]);
+  const [showSettings, setShowSettings] = useState(false);
 
   // Load conversations and config on mount
   useEffect(() => {
@@ -237,12 +239,25 @@ function App() {
         chairmanModel={chairmanModel}
         availableModels={availableModels}
         onChairmanChange={setChairmanModel}
+        onOpenSettings={() => setShowSettings(true)}
       />
+      
+      {showSettings && (
+        <Settings
+          onClose={() => setShowSettings(false)}
+          onSettingsUpdate={() => {
+            // Reload config when settings are updated
+            loadConfig();
+            setShowSettings(false);
+          }}
+        />
+      )}
       <ChatInterface
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
         chairmanModel={chairmanModel}
+        onConversationUpdate={setCurrentConversation}
       />
     </div>
   );

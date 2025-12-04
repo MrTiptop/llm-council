@@ -7,7 +7,7 @@ NUMBERED_RANKING_PATTERN = r'\d+\.\s*Response [A-Z]'
 
 # Error messages
 ERROR_ALL_MODELS_FAILED = "All models failed to respond. Please try again."
-ERROR_CHAIRMAN_FAILED = "Error: Unable to generate final synthesis."
+ERROR_CHAIRMAN_FAILED = "Error: Unable to generate final synthesis. Please check backend logs for details."
 ERROR_CONVERSATION_NOT_FOUND = "Conversation not found"
 
 # Default values
