@@ -8,7 +8,9 @@ import './ChatInterface.css';
 export default function ChatInterface({
   conversation,
   onSendMessage,
+  onNewConversation,
   isLoading,
+  error,
 }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
@@ -30,7 +32,6 @@ export default function ChatInterface({
   };
 
   const handleKeyDown = (e) => {
-    // Submit on Enter (without Shift)
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
@@ -43,10 +44,15 @@ export default function ChatInterface({
         <div className="empty-state">
           <h2>Welcome to LLM Council</h2>
           <p>Create a new conversation to get started</p>
+          <button className="empty-cta" onClick={onNewConversation}>
+            + New Conversation
+          </button>
         </div>
       </div>
     );
   }
+
+  const canSend = conversation.messages.length === 0 && !isLoading;
 
   return (
     <div className="chat-interface">
@@ -55,6 +61,10 @@ export default function ChatInterface({
           <div className="empty-state">
             <h2>Start a conversation</h2>
             <p>Ask a question to consult the LLM Council</p>
+            <p className="empty-hint">
+              Each conversation is a single turn: Stage 1 opinions → Stage 2 peer
+              rankings → Stage 3 chairman synthesis.
+            </p>
           </div>
         ) : (
           conversation.messages.map((msg, index) => (
@@ -72,7 +82,6 @@ export default function ChatInterface({
                 <div className="assistant-message">
                   <div className="message-label">LLM Council</div>
 
-                  {/* Stage 1 */}
                   {msg.loading?.stage1 && (
                     <div className="stage-loading">
                       <div className="spinner"></div>
@@ -81,7 +90,6 @@ export default function ChatInterface({
                   )}
                   {msg.stage1 && <Stage1 responses={msg.stage1} />}
 
-                  {/* Stage 2 */}
                   {msg.loading?.stage2 && (
                     <div className="stage-loading">
                       <div className="spinner"></div>
@@ -96,7 +104,6 @@ export default function ChatInterface({
                     />
                   )}
 
-                  {/* Stage 3 */}
                   {msg.loading?.stage3 && (
                     <div className="stage-loading">
                       <div className="spinner"></div>
@@ -110,6 +117,12 @@ export default function ChatInterface({
           ))
         )}
 
+        {error && (
+          <div className="error-banner" role="alert">
+            {error}
+          </div>
+        )}
+
         {isLoading && (
           <div className="loading-indicator">
             <div className="spinner"></div>
@@ -120,7 +133,7 @@ export default function ChatInterface({
         <div ref={messagesEndRef} />
       </div>
 
-      {conversation.messages.length === 0 && (
+      {canSend ? (
         <form className="input-form" onSubmit={handleSubmit}>
           <textarea
             className="message-input"
@@ -139,7 +152,21 @@ export default function ChatInterface({
             Send
           </button>
         </form>
-      )}
+      ) : conversation.messages.length > 0 ? (
+        <div className="input-form single-turn-notice">
+          <p>
+            This conversation is complete (single-turn council). Start a new one
+            to ask another question.
+          </p>
+          <button
+            type="button"
+            className="send-button"
+            onClick={onNewConversation}
+          >
+            New Conversation
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

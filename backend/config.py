@@ -1,3 +1,4 @@
+# MrTiptop
 """Configuration for the LLM Council."""
 
 import os

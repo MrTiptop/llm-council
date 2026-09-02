@@ -1,11 +1,18 @@
-import { useState, useEffect } from 'react';
 import './Sidebar.css';
+
+function shortModelName(modelId) {
+  if (!modelId) return '';
+  const parts = modelId.split('/');
+  return parts[1] || modelId;
+}
 
 export default function Sidebar({
   conversations,
   currentConversationId,
   onSelectConversation,
   onNewConversation,
+  onDeleteConversation,
+  config,
 }) {
   return (
     <div className="sidebar">
@@ -15,6 +22,34 @@ export default function Sidebar({
           + New Conversation
         </button>
       </div>
+
+      {config && (
+        <div className="council-config">
+          <div className="config-status">
+            <span
+              className={`status-dot ${config.api_key_configured ? 'ok' : 'missing'}`}
+              title={
+                config.api_key_configured
+                  ? 'OpenRouter API key configured'
+                  : 'OPENROUTER_API_KEY missing'
+              }
+            />
+            <span className="config-label">
+              {config.api_key_configured ? 'API ready' : 'API key missing'}
+            </span>
+          </div>
+          <div className="config-models">
+            {config.council_models?.map((model) => (
+              <span key={model} className="model-chip">
+                {shortModelName(model)}
+              </span>
+            ))}
+          </div>
+          <div className="config-chairman">
+            Chair: {shortModelName(config.chairman_model)}
+          </div>
+        </div>
+      )}
 
       <div className="conversation-list">
         {conversations.length === 0 ? (
@@ -28,12 +63,24 @@ export default function Sidebar({
               }`}
               onClick={() => onSelectConversation(conv.id)}
             >
-              <div className="conversation-title">
-                {conv.title || 'New Conversation'}
+              <div className="conversation-main">
+                <div className="conversation-title">
+                  {conv.title || 'New Conversation'}
+                </div>
+                <div className="conversation-meta">
+                  {conv.message_count} messages
+                </div>
               </div>
-              <div className="conversation-meta">
-                {conv.message_count} messages
-              </div>
+              <button
+                className="delete-conversation-btn"
+                title="Delete conversation"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteConversation(conv.id);
+                }}
+              >
+                ×
+              </button>
             </div>
           ))
         )}

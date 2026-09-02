@@ -34,7 +34,13 @@ cd ..
 
 ### 2. Configure API Key
 
-Create a `.env` file in the project root:
+Copy the example env file and add your key:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
 
 ```bash
 OPENROUTER_API_KEY=sk-or-v1-...
@@ -78,6 +84,10 @@ npm run dev
 ```
 
 Then open http://localhost:5173 in your browser.
+
+## Improvements
+
+See [IMPROVEMENTS.md](IMPROVEMENTS.md) for how the system works, what was hardened recently, and prioritized follow-up ideas (configurable council UI, export, shuffle labels, etc.).
 
 ## Tech Stack
 

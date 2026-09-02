@@ -37,12 +37,16 @@ LLM Council is a 3-stage deliberation system where multiple LLMs collaboratively
 **`storage.py`**
 - JSON-based conversation storage in `data/conversations/`
 - Each conversation: `{id, created_at, messages[]}`
-- Assistant messages contain: `{role, stage1, stage2, stage3}`
-- Note: metadata (label_to_model, aggregate_rankings) is NOT persisted to storage, only returned via API
+- Assistant messages contain: `{role, stage1, stage2, stage3, metadata?}`
+- Metadata (`label_to_model`, `aggregate_rankings`) IS persisted so Stage 2 de-anonymization works after reload
+- Supports `delete_conversation()`
 
 **`main.py`**
 - FastAPI app with CORS enabled for localhost:5173 and localhost:3000
 - POST `/api/conversations/{id}/message` returns metadata in addition to stages
+- POST `/api/conversations/{id}/message/stream` streams stages via SSE
+- GET `/api/config` returns council/chairman models and API key status (no secrets)
+- DELETE `/api/conversations/{id}` removes a conversation
 - Metadata includes: label_to_model mapping and aggregate_rankings
 
 ### Frontend Structure (`frontend/src/`)
@@ -130,16 +134,20 @@ Models are hardcoded in `backend/config.py`. Chairman can be same or different f
 1. **Module Import Errors**: Always run backend as `python -m backend.main` from project root, not from backend directory
 2. **CORS Issues**: Frontend must match allowed origins in `main.py` CORS middleware
 3. **Ranking Parse Failures**: If models don't follow format, fallback regex extracts any "Response X" patterns in order
-4. **Missing Metadata**: Metadata is ephemeral (not persisted), only available in API responses
+4. **Missing Metadata (fixed)**: Metadata is now persisted on assistant messages; older conversations without it will show anonymous labels until re-run
 
 ## Future Enhancement Ideas
 
+See `IMPROVEMENTS.md` for the full prioritized list. Highlights:
+
 - Configurable council/chairman via UI instead of config file
-- Streaming responses instead of batch loading
+- Shuffle anonymized labels to reduce position bias
+- Streaming token display within stages
 - Export conversations to markdown/PDF
 - Model performance analytics over time
 - Custom ranking criteria (not just accuracy/insight)
 - Support for reasoning models (o1, etc.) with special handling
+- Optional multi-turn mode (currently intentional single-turn)
 
 ## Testing Notes
 
