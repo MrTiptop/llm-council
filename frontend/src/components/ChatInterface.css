@@ -1,19 +1,24 @@
 .chat-interface {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   position: relative;
+  overflow: hidden;
 }
 
 .welcome-panel {
   flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
-  gap: 48px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: clamp(24px, 4vw, 48px);
   align-items: center;
-  padding: clamp(32px, 6vw, 72px);
-  max-width: 1100px;
+  padding: clamp(28px, 5vw, 64px);
+  max-width: 980px;
   margin: 0 auto;
   width: 100%;
 }
@@ -34,7 +39,7 @@
 .welcome-brand {
   margin: 0 0 16px;
   font-family: var(--font-display);
-  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 0.98;
@@ -43,10 +48,15 @@
 
 .welcome-lede {
   margin: 0 0 28px;
-  max-width: 34ch;
-  font-size: 1.12rem;
+  max-width: 36ch;
+  font-size: 1.08rem;
   line-height: 1.55;
   color: var(--ink-soft);
+}
+
+.welcome-copy .primary-btn {
+  position: relative;
+  z-index: 1;
 }
 
 .welcome-steps {
