@@ -81,3 +81,20 @@ class TestAggregateRankings(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestModelCatalogSearch(unittest.TestCase):
+    def test_law_selects_legal_models(self):
+        from backend.models_catalog import search_models
+        result = search_models("law")
+        self.assertEqual(result["genre"], "legal")
+        self.assertTrue(result["selection"]["council_models"])
+        top = result["matches"][0]
+        self.assertIn("legal", top["focus"])
+        self.assertGreaterEqual(top["focus"]["legal"], 8)
+
+    def test_video_selects_video_models(self):
+        from backend.models_catalog import search_models
+        result = search_models("video")
+        self.assertEqual(result["genre"], "video")
+        self.assertTrue(any(m.get("focus", {}).get("video") for m in result["matches"]))

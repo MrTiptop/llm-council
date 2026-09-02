@@ -154,8 +154,8 @@
 }
 
 .compose-prompt {
-  max-width: 520px;
-  margin: 12vh auto 0;
+  max-width: 640px;
+  margin: 4vh auto 0;
   text-align: left;
   animation: fade-up 0.5s var(--ease) both;
 }
@@ -193,6 +193,20 @@
   padding: 4px 0 8px;
   border-bottom: 1px solid var(--line);
   font-size: 1.08rem;
+}
+
+.roster-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.roster-note span {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
 }
 
 .stage-rail {

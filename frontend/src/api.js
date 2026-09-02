@@ -92,13 +92,42 @@ export const api = {
   },
 
   /**
-   * Send a message and receive streaming updates.
-   * @param {string} conversationId - The conversation ID
-   * @param {string} content - The message content
-   * @param {function} onEvent - Callback function for each event: (eventType, data) => void
-   * @returns {Promise<void>}
+   * Search models by genre/topic and get auto-selected council.
    */
-  async sendMessageStream(conversationId, content, onEvent) {
+  async searchModels(query = '') {
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    const response = await fetch(
+      `${API_BASE}/api/models/search?${params.toString()}`
+    );
+    if (!response.ok) {
+      throw new Error('Failed to search models');
+    }
+    return response.json();
+  },
+
+  /**
+   * Send a message and receive streaming updates.
+   * @param {string} conversationId
+   * @param {string} content
+   * @param {function} onEvent
+   * @param {object} [options]
+   * @param {string[]} [options.councilModels]
+   * @param {string} [options.chairmanModel]
+   * @param {string} [options.genre]
+   */
+  async sendMessageStream(conversationId, content, onEvent, options = {}) {
+    const body = { content };
+    if (options.councilModels?.length) {
+      body.council_models = options.councilModels;
+    }
+    if (options.chairmanModel) {
+      body.chairman_model = options.chairmanModel;
+    }
+    if (options.genre) {
+      body.genre = options.genre;
+    }
+
     const response = await fetch(
       `${API_BASE}/api/conversations/${conversationId}/message/stream`,
       {
@@ -106,7 +135,7 @@ export const api = {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify(body),
       }
     );
 
@@ -124,7 +153,6 @@ export const api = {
 
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
-      // Keep the last partial line in the buffer
       buffer = lines.pop() || '';
 
       for (const line of lines) {
@@ -141,7 +169,6 @@ export const api = {
       }
     }
 
-    // Flush any remaining complete event in the buffer
     if (buffer.startsWith('data: ')) {
       try {
         const event = JSON.parse(buffer.slice(6).trim());

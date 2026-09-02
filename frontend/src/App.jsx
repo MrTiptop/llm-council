@@ -12,6 +12,7 @@ function App() {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [modelSelection, setModelSelection] = useState(null);
 
   useEffect(() => {
     loadConversations();
@@ -56,6 +57,7 @@ function App() {
   const handleNewConversation = async () => {
     try {
       setError(null);
+      setModelSelection(null);
       const newConv = await api.createConversation();
       setConversations([
         {
@@ -94,7 +96,7 @@ function App() {
     setSidebarOpen(false);
   };
 
-  const handleSendMessage = async (content) => {
+  const handleSendMessage = async (content, options = {}) => {
     if (!currentConversationId) return;
 
     setIsLoading(true);
@@ -124,8 +126,24 @@ function App() {
         messages: [...prev.messages, assistantMessage],
       }));
 
-      await api.sendMessageStream(currentConversationId, content, (eventType, event) => {
+      await api.sendMessageStream(
+        currentConversationId,
+        content,
+        (eventType, event) => {
         switch (eventType) {
+          case 'roster':
+            setCurrentConversation((prev) => {
+              const messages = [...prev.messages];
+              const lastMsg = { ...messages[messages.length - 1] };
+              lastMsg.metadata = {
+                ...(lastMsg.metadata || {}),
+                ...(event.data || {}),
+              };
+              messages[messages.length - 1] = lastMsg;
+              return { ...prev, messages };
+            });
+            break;
+
           case 'stage1_start':
             setCurrentConversation((prev) => {
               const messages = [...prev.messages];
@@ -208,7 +226,9 @@ function App() {
           default:
             console.log('Unknown event type:', eventType);
         }
-      });
+      },
+        options
+      );
     } catch (err) {
       console.error('Failed to send message:', err);
       setCurrentConversation((prev) => ({
@@ -256,6 +276,8 @@ function App() {
           onNewConversation={handleNewConversation}
           isLoading={isLoading}
           error={error}
+          modelSelection={modelSelection}
+          onModelSelectionChange={setModelSelection}
         />
       </div>
     </div>

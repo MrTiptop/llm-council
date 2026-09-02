@@ -2,11 +2,11 @@
 """FastAPI backend for LLM Council."""
 
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-from typing import List, Dict, Any
+from pydantic import BaseModel, Field
+from typing import List, Dict, Any, Optional, Tuple
 import uuid
 import json
 import asyncio
@@ -14,6 +14,7 @@ import asyncio
 from . import storage
 from .config import COUNCIL_MODELS, CHAIRMAN_MODEL, OPENROUTER_API_KEY
 from .openrouter import close_client
+from .models_catalog import search_models, list_genres, resolve_model_ids
 from .council import (
     run_full_council,
     generate_conversation_title,
@@ -33,7 +34,6 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="LLM Council API", lifespan=lifespan)
 
-# Enable CORS for local development
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:3000"],
@@ -46,10 +46,21 @@ app.add_middleware(
 class SendMessageRequest(BaseModel):
     """Request to send a message in a conversation."""
     content: str
+    council_models: Optional[List[str]] = Field(
+        default=None,
+        description="Optional OpenRouter model IDs for this council run",
+    )
+    chairman_model: Optional[str] = Field(
+        default=None,
+        description="Optional chairman model ID for this run",
+    )
+    genre: Optional[str] = Field(
+        default=None,
+        description="Optional genre/topic label used to select models",
+    )
 
 
 class ConversationMetadata(BaseModel):
-    """Conversation metadata for list view."""
     id: str
     created_at: str
     title: str
@@ -57,46 +68,71 @@ class ConversationMetadata(BaseModel):
 
 
 class Conversation(BaseModel):
-    """Full conversation with all messages."""
     id: str
     created_at: str
     title: str
     messages: List[Dict[str, Any]]
 
 
+def _resolve_roster(request: SendMessageRequest) -> Tuple[List[str], str, Optional[str]]:
+    """Resolve council + chairman from request or genre search or defaults."""
+    genre = request.genre
+    models = resolve_model_ids(request.council_models)
+    chairman = (request.chairman_model or "").strip() or None
+
+    if not models and genre:
+        result = search_models(genre)
+        selection = result.get("selection") or {}
+        models = selection.get("council_models") or []
+        chairman = chairman or selection.get("chairman_model")
+
+    if not models:
+        models = list(COUNCIL_MODELS)
+    if not chairman:
+        chairman = CHAIRMAN_MODEL
+
+    return models, chairman, genre
+
+
 @app.get("/")
 async def root():
-    """Health check endpoint."""
     return {"status": "ok", "service": "LLM Council API"}
 
 
 @app.get("/api/config")
 async def get_config():
-    """Return current council configuration (no secrets)."""
     return {
         "council_models": COUNCIL_MODELS,
         "chairman_model": CHAIRMAN_MODEL,
         "api_key_configured": bool(OPENROUTER_API_KEY),
+        "genres": list_genres(),
     }
+
+
+@app.get("/api/models/search")
+async def models_search(q: str = Query("", description="Genre or topic, e.g. law, video, code")):
+    """Search catalog by genre/topic and return ranked matches + auto selection."""
+    return search_models(q)
+
+
+@app.get("/api/models/genres")
+async def models_genres():
+    return {"genres": list_genres()}
 
 
 @app.get("/api/conversations", response_model=List[ConversationMetadata])
 async def list_conversations():
-    """List all conversations (metadata only)."""
     return storage.list_conversations()
 
 
 @app.post("/api/conversations", response_model=Conversation)
 async def create_conversation():
-    """Create a new conversation."""
     conversation_id = str(uuid.uuid4())
-    conversation = storage.create_conversation(conversation_id)
-    return conversation
+    return storage.create_conversation(conversation_id)
 
 
 @app.get("/api/conversations/{conversation_id}", response_model=Conversation)
 async def get_conversation(conversation_id: str):
-    """Get a specific conversation with all its messages."""
     conversation = storage.get_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -105,7 +141,6 @@ async def get_conversation(conversation_id: str):
 
 @app.delete("/api/conversations/{conversation_id}")
 async def delete_conversation(conversation_id: str):
-    """Delete a conversation."""
     deleted = storage.delete_conversation(conversation_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Conversation not found")
@@ -114,25 +149,27 @@ async def delete_conversation(conversation_id: str):
 
 @app.post("/api/conversations/{conversation_id}/message")
 async def send_message(conversation_id: str, request: SendMessageRequest):
-    """
-    Send a message and run the 3-stage council process.
-    Returns the complete response with all stages.
-    """
     conversation = storage.get_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     is_first_message = len(conversation["messages"]) == 0
-
     storage.add_user_message(conversation_id, request.content)
 
     if is_first_message:
         title = await generate_conversation_title(request.content)
         storage.update_conversation_title(conversation_id, title)
 
+    models, chairman, genre = _resolve_roster(request)
     stage1_results, stage2_results, stage3_result, metadata = await run_full_council(
-        request.content
+        request.content,
+        models=models,
+        chairman=chairman,
     )
+    metadata = {
+        **metadata,
+        "genre": genre,
+    }
 
     storage.add_assistant_message(
         conversation_id,
@@ -146,21 +183,18 @@ async def send_message(conversation_id: str, request: SendMessageRequest):
         "stage1": stage1_results,
         "stage2": stage2_results,
         "stage3": stage3_result,
-        "metadata": metadata
+        "metadata": metadata,
     }
 
 
 @app.post("/api/conversations/{conversation_id}/message/stream")
 async def send_message_stream(conversation_id: str, request: SendMessageRequest):
-    """
-    Send a message and stream the 3-stage council process.
-    Returns Server-Sent Events as each stage completes.
-    """
     conversation = storage.get_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
     is_first_message = len(conversation["messages"]) == 0
+    models, chairman, genre = _resolve_roster(request)
 
     async def event_generator():
         try:
@@ -172,15 +206,21 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
                     generate_conversation_title(request.content)
                 )
 
+            yield f"data: {json.dumps({'type': 'roster', 'data': {'council_models': models, 'chairman_model': chairman, 'genre': genre}})}\n\n"
+
             yield f"data: {json.dumps({'type': 'stage1_start'})}\n\n"
-            stage1_results = await stage1_collect_responses(request.content)
+            stage1_results = await stage1_collect_responses(request.content, models)
 
             if not stage1_results:
                 error_result = {
                     "model": "error",
                     "response": "All models failed to respond. Please try again.",
                 }
-                metadata: Dict[str, Any] = {}
+                metadata: Dict[str, Any] = {
+                    "council_models": models,
+                    "chairman_model": chairman,
+                    "genre": genre,
+                }
                 storage.add_assistant_message(
                     conversation_id, [], [], error_result, metadata
                 )
@@ -191,7 +231,7 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
 
             yield f"data: {json.dumps({'type': 'stage2_start'})}\n\n"
             stage2_results, label_to_model = await stage2_collect_rankings(
-                request.content, stage1_results
+                request.content, stage1_results, models
             )
             aggregate_rankings = calculate_aggregate_rankings(
                 stage2_results, label_to_model
@@ -199,12 +239,15 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
             metadata = {
                 "label_to_model": label_to_model,
                 "aggregate_rankings": aggregate_rankings,
+                "council_models": models,
+                "chairman_model": chairman,
+                "genre": genre,
             }
             yield f"data: {json.dumps({'type': 'stage2_complete', 'data': stage2_results, 'metadata': metadata})}\n\n"
 
             yield f"data: {json.dumps({'type': 'stage3_start'})}\n\n"
             stage3_result = await stage3_synthesize_final(
-                request.content, stage1_results, stage2_results
+                request.content, stage1_results, stage2_results, chairman
             )
             yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
 

@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import Stage1 from './Stage1';
 import Stage2 from './Stage2';
 import Stage3 from './Stage3';
+import GenrePicker from './GenrePicker';
 import './ChatInterface.css';
 
 export default function ChatInterface({
@@ -11,6 +12,8 @@ export default function ChatInterface({
   onNewConversation,
   isLoading,
   error,
+  modelSelection,
+  onModelSelectionChange,
 }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
@@ -30,7 +33,11 @@ export default function ChatInterface({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (input.trim() && !isLoading) {
-      onSendMessage(input);
+      onSendMessage(input, {
+        councilModels: modelSelection?.council_models,
+        chairmanModel: modelSelection?.chairman_model,
+        genre: modelSelection?.genre,
+      });
       setInput('');
     }
   };
@@ -50,8 +57,9 @@ export default function ChatInterface({
             <p className="welcome-kicker">Multi-model deliberation</p>
             <h2 className="welcome-brand">LLM Council</h2>
             <p className="welcome-lede">
-              Pose one question. Several models answer, rank each other
-              anonymously, then a chairman synthesizes the final view.
+              Pose one question. Search a domain like law or video to auto-pick
+              focused models, then the council deliberates and a chairman
+              synthesizes the answer.
             </p>
             <button type="button" className="primary-btn" onClick={onNewConversation}>
               Start a session
@@ -61,21 +69,21 @@ export default function ChatInterface({
             <li>
               <span>01</span>
               <div>
-                <strong>Opinions</strong>
-                <p>Parallel first answers from the council</p>
+                <strong>Focus</strong>
+                <p>Search a genre to auto-select specialist models</p>
               </div>
             </li>
             <li>
               <span>02</span>
               <div>
-                <strong>Peer review</strong>
-                <p>Anonymized rankings across models</p>
+                <strong>Deliberate</strong>
+                <p>Opinions, anonymized peer review, rankings</p>
               </div>
             </li>
             <li>
               <span>03</span>
               <div>
-                <strong>Synthesis</strong>
+                <strong>Synthesize</strong>
                 <p>Chairman delivers the collective answer</p>
               </div>
             </li>
@@ -86,9 +94,10 @@ export default function ChatInterface({
   }
 
   const canSend = conversation.messages.length === 0 && !isLoading;
-  const title = conversation.title && conversation.title !== 'New Conversation'
-    ? conversation.title
-    : null;
+  const title =
+    conversation.title && conversation.title !== 'New Conversation'
+      ? conversation.title
+      : null;
 
   return (
     <div className="chat-interface">
@@ -97,7 +106,11 @@ export default function ChatInterface({
           <p className="chat-kicker">Session</p>
           <h2 className="chat-title">{title || 'New conversation'}</h2>
         </div>
-        <p className="chat-mode">Single turn</p>
+        <p className="chat-mode">
+          {modelSelection?.genre
+            ? `Focus · ${modelSelection.genre}`
+            : 'Single turn'}
+        </p>
       </header>
 
       <div className="messages-container">
@@ -105,9 +118,14 @@ export default function ChatInterface({
           <div className="compose-prompt">
             <h3>What should the council consider?</h3>
             <p>
-              One question per session. You’ll see individual answers, peer
-              rankings, then the chairman’s final synthesis.
+              Optionally search a domain first (law, video, code…). Matching
+              models are selected automatically — then ask your question.
             </p>
+            <GenrePicker
+              selection={modelSelection}
+              onSelectionChange={onModelSelectionChange}
+              disabled={isLoading}
+            />
           </div>
         ) : (
           conversation.messages.map((msg, index) => (
@@ -122,6 +140,22 @@ export default function ChatInterface({
               ) : (
                 <div className="assistant-message">
                   <div className="message-label">Council process</div>
+
+                  {(msg.metadata?.genre || msg.metadata?.council_models) && (
+                    <div className="roster-note">
+                      {msg.metadata.genre && (
+                        <span>Focus: {msg.metadata.genre}</span>
+                      )}
+                      {msg.metadata.council_models && (
+                        <span>
+                          Council:{' '}
+                          {msg.metadata.council_models
+                            .map((m) => m.split('/')[1] || m)
+                            .join(', ')}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="stage-rail" aria-hidden="true">
                     <span className={msg.stage1 || msg.loading?.stage1 ? 'lit' : ''}>1</span>
