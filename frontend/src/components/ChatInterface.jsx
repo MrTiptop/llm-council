@@ -14,14 +14,18 @@ export default function ChatInterface({
 }) {
   const [input, setInput] = useState('');
   const messagesEndRef = useRef(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const textareaRef = useRef(null);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [conversation]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [conversation, isLoading, error]);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 180)}px`;
+    }
+  }, [input]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -41,29 +45,68 @@ export default function ChatInterface({
   if (!conversation) {
     return (
       <div className="chat-interface">
-        <div className="empty-state">
-          <h2>Welcome to LLM Council</h2>
-          <p>Create a new conversation to get started</p>
-          <button className="empty-cta" onClick={onNewConversation}>
-            + New Conversation
-          </button>
+        <div className="welcome-panel">
+          <div className="welcome-copy">
+            <p className="welcome-kicker">Multi-model deliberation</p>
+            <h2 className="welcome-brand">LLM Council</h2>
+            <p className="welcome-lede">
+              Pose one question. Several models answer, rank each other
+              anonymously, then a chairman synthesizes the final view.
+            </p>
+            <button type="button" className="primary-btn" onClick={onNewConversation}>
+              Start a session
+            </button>
+          </div>
+          <ol className="welcome-steps" aria-label="How it works">
+            <li>
+              <span>01</span>
+              <div>
+                <strong>Opinions</strong>
+                <p>Parallel first answers from the council</p>
+              </div>
+            </li>
+            <li>
+              <span>02</span>
+              <div>
+                <strong>Peer review</strong>
+                <p>Anonymized rankings across models</p>
+              </div>
+            </li>
+            <li>
+              <span>03</span>
+              <div>
+                <strong>Synthesis</strong>
+                <p>Chairman delivers the collective answer</p>
+              </div>
+            </li>
+          </ol>
         </div>
       </div>
     );
   }
 
   const canSend = conversation.messages.length === 0 && !isLoading;
+  const title = conversation.title && conversation.title !== 'New Conversation'
+    ? conversation.title
+    : null;
 
   return (
     <div className="chat-interface">
+      <header className="chat-header">
+        <div>
+          <p className="chat-kicker">Session</p>
+          <h2 className="chat-title">{title || 'New conversation'}</h2>
+        </div>
+        <p className="chat-mode">Single turn</p>
+      </header>
+
       <div className="messages-container">
         {conversation.messages.length === 0 ? (
-          <div className="empty-state">
-            <h2>Start a conversation</h2>
-            <p>Ask a question to consult the LLM Council</p>
-            <p className="empty-hint">
-              Each conversation is a single turn: Stage 1 opinions → Stage 2 peer
-              rankings → Stage 3 chairman synthesis.
+          <div className="compose-prompt">
+            <h3>What should the council consider?</h3>
+            <p>
+              One question per session. You’ll see individual answers, peer
+              rankings, then the chairman’s final synthesis.
             </p>
           </div>
         ) : (
@@ -71,29 +114,33 @@ export default function ChatInterface({
             <div key={index} className="message-group">
               {msg.role === 'user' ? (
                 <div className="user-message">
-                  <div className="message-label">You</div>
-                  <div className="message-content">
-                    <div className="markdown-content">
-                      <ReactMarkdown>{msg.content}</ReactMarkdown>
-                    </div>
+                  <div className="message-label">Your question</div>
+                  <div className="message-content markdown-content">
+                    <ReactMarkdown>{msg.content}</ReactMarkdown>
                   </div>
                 </div>
               ) : (
                 <div className="assistant-message">
-                  <div className="message-label">LLM Council</div>
+                  <div className="message-label">Council process</div>
+
+                  <div className="stage-rail" aria-hidden="true">
+                    <span className={msg.stage1 || msg.loading?.stage1 ? 'lit' : ''}>1</span>
+                    <span className={msg.stage2 || msg.loading?.stage2 ? 'lit' : ''}>2</span>
+                    <span className={msg.stage3 || msg.loading?.stage3 ? 'lit' : ''}>3</span>
+                  </div>
 
                   {msg.loading?.stage1 && (
                     <div className="stage-loading">
-                      <div className="spinner"></div>
-                      <span>Running Stage 1: Collecting individual responses...</span>
+                      <div className="spinner" />
+                      <span>Stage 1 — collecting individual responses</span>
                     </div>
                   )}
                   {msg.stage1 && <Stage1 responses={msg.stage1} />}
 
                   {msg.loading?.stage2 && (
                     <div className="stage-loading">
-                      <div className="spinner"></div>
-                      <span>Running Stage 2: Peer rankings...</span>
+                      <div className="spinner" />
+                      <span>Stage 2 — peer rankings</span>
                     </div>
                   )}
                   {msg.stage2 && (
@@ -106,8 +153,8 @@ export default function ChatInterface({
 
                   {msg.loading?.stage3 && (
                     <div className="stage-loading">
-                      <div className="spinner"></div>
-                      <span>Running Stage 3: Final synthesis...</span>
+                      <div className="spinner" />
+                      <span>Stage 3 — final synthesis</span>
                     </div>
                   )}
                   {msg.stage3 && <Stage3 finalResponse={msg.stage3} />}
@@ -125,8 +172,8 @@ export default function ChatInterface({
 
         {isLoading && (
           <div className="loading-indicator">
-            <div className="spinner"></div>
-            <span>Consulting the council...</span>
+            <div className="spinner" />
+            <span>Consulting the council…</span>
           </div>
         )}
 
@@ -134,36 +181,36 @@ export default function ChatInterface({
       </div>
 
       {canSend ? (
-        <form className="input-form" onSubmit={handleSubmit}>
-          <textarea
-            className="message-input"
-            placeholder="Ask your question... (Shift+Enter for new line, Enter to send)"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={isLoading}
-            rows={3}
-          />
-          <button
-            type="submit"
-            className="send-button"
-            disabled={!input.trim() || isLoading}
-          >
-            Send
-          </button>
+        <form className="composer" onSubmit={handleSubmit}>
+          <label className="composer-label" htmlFor="council-question">
+            Question
+          </label>
+          <div className="composer-row">
+            <textarea
+              id="council-question"
+              ref={textareaRef}
+              className="message-input"
+              placeholder="Ask clearly. Enter to send, Shift+Enter for a new line."
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={isLoading}
+              rows={2}
+            />
+            <button
+              type="submit"
+              className="primary-btn send-button"
+              disabled={!input.trim() || isLoading}
+            >
+              Consult
+            </button>
+          </div>
         </form>
       ) : conversation.messages.length > 0 ? (
-        <div className="input-form single-turn-notice">
-          <p>
-            This conversation is complete (single-turn council). Start a new one
-            to ask another question.
-          </p>
-          <button
-            type="button"
-            className="send-button"
-            onClick={onNewConversation}
-          >
-            New Conversation
+        <div className="composer complete-bar">
+          <p>This session is complete. Start another to ask a new question.</p>
+          <button type="button" className="primary-btn" onClick={onNewConversation}>
+            New conversation
           </button>
         </div>
       ) : null}

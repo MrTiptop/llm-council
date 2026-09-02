@@ -11,6 +11,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [config, setConfig] = useState(null);
   const [error, setError] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     loadConversations();
@@ -66,6 +67,7 @@ function App() {
         ...conversations,
       ]);
       setCurrentConversationId(newConv.id);
+      setSidebarOpen(false);
     } catch (err) {
       console.error('Failed to create conversation:', err);
       setError('Failed to create conversation');
@@ -89,6 +91,7 @@ function App() {
   const handleSelectConversation = (id) => {
     setError(null);
     setCurrentConversationId(id);
+    setSidebarOpen(false);
   };
 
   const handleSendMessage = async (content) => {
@@ -219,6 +222,11 @@ function App() {
 
   return (
     <div className="app">
+      <div
+        className={`sidebar-backdrop ${sidebarOpen ? 'open' : ''}`}
+        onClick={() => setSidebarOpen(false)}
+        aria-hidden={!sidebarOpen}
+      />
       <Sidebar
         conversations={conversations}
         currentConversationId={currentConversationId}
@@ -226,14 +234,30 @@ function App() {
         onNewConversation={handleNewConversation}
         onDeleteConversation={handleDeleteConversation}
         config={config}
+        isOpen={sidebarOpen}
       />
-      <ChatInterface
-        conversation={currentConversation}
-        onSendMessage={handleSendMessage}
-        onNewConversation={handleNewConversation}
-        isLoading={isLoading}
-        error={error}
-      />
+      <div className="app-main">
+        <div className="mobile-topbar">
+          <button
+            type="button"
+            className="menu-toggle"
+            aria-label="Open sidebar"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M3 5h12M3 9h12M3 13h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+            </svg>
+          </button>
+          <span className="brand-mark">LLM Council</span>
+        </div>
+        <ChatInterface
+          conversation={currentConversation}
+          onSendMessage={handleSendMessage}
+          onNewConversation={handleNewConversation}
+          isLoading={isLoading}
+          error={error}
+        />
+      </div>
     </div>
   );
 }

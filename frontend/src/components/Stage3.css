@@ -1,25 +1,20 @@
-.stage3 {
-  background: #f0fff0;
-  border-color: #c8e6c8;
+.stage3 .stage-index {
+  color: var(--good);
+}
+
+.stage3 .stage-header {
+  border-bottom-color: rgba(31, 107, 58, 0.2);
 }
 
 .final-response {
-  background: #ffffff;
-  padding: 20px;
-  border-radius: 6px;
-  border: 1px solid #c8e6c8;
-}
-
-.chairman-label {
-  color: #2d8a2d;
-  font-size: 12px;
-  font-family: monospace;
-  margin-bottom: 12px;
-  font-weight: 600;
+  padding: 4px 0 8px;
+  border-left: 3px solid var(--good);
+  padding-left: 16px;
+  background: linear-gradient(90deg, var(--good-soft), transparent 70%);
 }
 
 .final-text {
-  color: #333;
+  color: var(--ink);
+  font-size: 1.02rem;
   line-height: 1.7;
-  font-size: 15px;
 }

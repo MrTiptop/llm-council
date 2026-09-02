@@ -13,13 +13,17 @@ export default function Sidebar({
   onNewConversation,
   onDeleteConversation,
   config,
+  isOpen,
 }) {
   return (
-    <div className="sidebar">
+    <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
       <div className="sidebar-header">
-        <h1>LLM Council</h1>
-        <button className="new-conversation-btn" onClick={onNewConversation}>
-          + New Conversation
+        <div className="brand-block">
+          <p className="brand-kicker">Deliberation</p>
+          <h1 className="brand-title">LLM Council</h1>
+        </div>
+        <button type="button" className="new-conversation-btn" onClick={onNewConversation}>
+          New conversation
         </button>
       </div>
 
@@ -28,63 +32,72 @@ export default function Sidebar({
           <div className="config-status">
             <span
               className={`status-dot ${config.api_key_configured ? 'ok' : 'missing'}`}
-              title={
-                config.api_key_configured
-                  ? 'OpenRouter API key configured'
-                  : 'OPENROUTER_API_KEY missing'
-              }
+              aria-hidden="true"
             />
             <span className="config-label">
-              {config.api_key_configured ? 'API ready' : 'API key missing'}
+              {config.api_key_configured ? 'OpenRouter ready' : 'API key missing'}
             </span>
           </div>
-          <div className="config-models">
+          <ul className="config-models" aria-label="Council models">
             {config.council_models?.map((model) => (
-              <span key={model} className="model-chip">
-                {shortModelName(model)}
-              </span>
+              <li key={model}>{shortModelName(model)}</li>
             ))}
-          </div>
-          <div className="config-chairman">
-            Chair: {shortModelName(config.chairman_model)}
-          </div>
+          </ul>
+          <p className="config-chairman">
+            Chair <span>{shortModelName(config.chairman_model)}</span>
+          </p>
         </div>
       )}
 
-      <div className="conversation-list">
-        {conversations.length === 0 ? (
-          <div className="no-conversations">No conversations yet</div>
-        ) : (
-          conversations.map((conv) => (
-            <div
-              key={conv.id}
-              className={`conversation-item ${
-                conv.id === currentConversationId ? 'active' : ''
-              }`}
-              onClick={() => onSelectConversation(conv.id)}
-            >
-              <div className="conversation-main">
-                <div className="conversation-title">
-                  {conv.title || 'New Conversation'}
-                </div>
-                <div className="conversation-meta">
-                  {conv.message_count} messages
-                </div>
-              </div>
-              <button
-                className="delete-conversation-btn"
-                title="Delete conversation"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDeleteConversation(conv.id);
+      <div className="conversation-section">
+        <h2 className="section-label">Sessions</h2>
+        <div className="conversation-list">
+          {conversations.length === 0 ? (
+            <div className="no-conversations">No sessions yet</div>
+          ) : (
+            conversations.map((conv) => (
+              <div
+                key={conv.id}
+                className={`conversation-item ${
+                  conv.id === currentConversationId ? 'active' : ''
+                }`}
+                onClick={() => onSelectConversation(conv.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onSelectConversation(conv.id);
+                  }
                 }}
               >
-                ×
-              </button>
-            </div>
-          ))
-        )}
+                <div className="conversation-main">
+                  <div className="conversation-title">
+                    {conv.title || 'New conversation'}
+                  </div>
+                  <div className="conversation-meta">
+                    {conv.message_count === 0
+                      ? 'Empty'
+                      : `${conv.message_count} message${conv.message_count === 1 ? '' : 's'}`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="delete-conversation-btn"
+                  title="Delete conversation"
+                  aria-label="Delete conversation"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteConversation(conv.id);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ))
+          )}
+        </div>
       </div>
-    </div>
+    </aside>
   );
 }
