@@ -4,11 +4,47 @@ import ChatInterface from './components/ChatInterface';
 import { api } from './api';
 import './App.css';
 
+const DEFAULT_MODELS = [
+  'openai/gpt-5.1',
+  'google/gemini-3-pro-preview',
+  'anthropic/claude-sonnet-4.5',
+  'x-ai/grok-4',
+];
+
+function getInitialTheme() {
+  try {
+    const stored = localStorage.getItem('quorum-theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    /* ignore */
+  }
+  if (typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
 function App() {
   const [conversations, setConversations] = useState([]);
   const [currentConversationId, setCurrentConversationId] = useState(null);
   const [currentConversation, setCurrentConversation] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [theme, setTheme] = useState(getInitialTheme);
+  const [selectedModels, setSelectedModels] = useState(DEFAULT_MODELS);
+  const [topicQuery, setTopicQuery] = useState('');
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('quorum-theme', theme);
+    } catch {
+      /* ignore */
+    }
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
 
   // Load conversations on mount
   useEffect(() => {
@@ -19,6 +55,8 @@ function App() {
   useEffect(() => {
     if (currentConversationId) {
       loadConversation(currentConversationId);
+    } else {
+      setCurrentConversation(null);
     }
   }, [currentConversationId]);
 
@@ -35,6 +73,8 @@ function App() {
     try {
       const conv = await api.getConversation(id);
       setCurrentConversation(conv);
+      setSelectedModels(conv.models?.length ? conv.models : DEFAULT_MODELS);
+      setTopicQuery(conv.topic_query || '');
     } catch (error) {
       console.error('Failed to load conversation:', error);
     }
@@ -42,12 +82,25 @@ function App() {
 
   const handleNewConversation = async () => {
     try {
-      const newConv = await api.createConversation();
+      const newConv = await api.createConversation({
+        models: selectedModels,
+        chairmanModel: selectedModels[0],
+        topicQuery: topicQuery || null,
+      });
       setConversations([
-        { id: newConv.id, created_at: newConv.created_at, message_count: 0 },
+        {
+          id: newConv.id,
+          created_at: newConv.created_at,
+          title: newConv.title,
+          message_count: 0,
+          models: newConv.models || [],
+          topic_query: newConv.topic_query,
+        },
         ...conversations,
       ]);
       setCurrentConversationId(newConv.id);
+      setSelectedModels(newConv.models?.length ? newConv.models : DEFAULT_MODELS);
+      setTopicQuery(newConv.topic_query || '');
     } catch (error) {
       console.error('Failed to create conversation:', error);
     }
@@ -55,6 +108,51 @@ function App() {
 
   const handleSelectConversation = (id) => {
     setCurrentConversationId(id);
+  };
+
+  const handleSaveModels = async () => {
+    if (!currentConversationId || selectedModels.length === 0) return;
+    try {
+      const updated = await api.updateConversationModels(currentConversationId, {
+        models: selectedModels,
+        chairmanModel: selectedModels[0],
+        topicQuery: topicQuery || null,
+      });
+      setCurrentConversation(updated);
+      loadConversations();
+    } catch (error) {
+      console.error('Failed to save models:', error);
+    }
+  };
+
+  const handleArchiveConversation = async (id) => {
+    if (!id) return;
+    try {
+      await api.archiveConversation(id, true);
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (currentConversationId === id) {
+        setCurrentConversationId(null);
+        setCurrentConversation(null);
+      }
+    } catch (error) {
+      console.error('Failed to archive conversation:', error);
+      alert('Could not archive that chat. Check the backend is running.');
+    }
+  };
+
+  const handleDeleteConversation = async (id) => {
+    if (!id) return;
+    try {
+      await api.deleteConversation(id);
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      if (currentConversationId === id) {
+        setCurrentConversationId(null);
+        setCurrentConversation(null);
+      }
+    } catch (error) {
+      console.error('Failed to delete conversation:', error);
+      alert('Could not delete that chat. Check the backend is running.');
+    }
   };
 
   const handleSendMessage = async (content) => {
@@ -188,11 +286,20 @@ function App() {
         currentConversationId={currentConversationId}
         onSelectConversation={handleSelectConversation}
         onNewConversation={handleNewConversation}
+        onArchiveConversation={handleArchiveConversation}
+        onDeleteConversation={handleDeleteConversation}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
       <ChatInterface
         conversation={currentConversation}
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
+        selectedModels={selectedModels}
+        onModelsChange={setSelectedModels}
+        topicQuery={topicQuery}
+        onTopicChange={setTopicQuery}
+        onSaveModels={handleSaveModels}
       />
     </div>
   );

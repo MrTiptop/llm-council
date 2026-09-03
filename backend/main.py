@@ -1,16 +1,25 @@
 """FastAPI backend for LLM Council."""
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-from typing import List, Dict, Any
+from pydantic import BaseModel, Field
+from typing import List, Dict, Any, Optional
 import uuid
 import json
 import asyncio
 
 from . import storage
-from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
+from .config import COUNCIL_MODELS, CHAIRMAN_MODEL
+from .models import search_models
+from .council import (
+    run_full_council,
+    generate_conversation_title,
+    stage1_collect_responses,
+    stage2_collect_rankings,
+    stage3_synthesize_final,
+    calculate_aggregate_rankings,
+)
 
 app = FastAPI(title="LLM Council API")
 
@@ -26,12 +35,26 @@ app.add_middleware(
 
 class CreateConversationRequest(BaseModel):
     """Request to create a new conversation."""
-    pass
+    models: Optional[List[str]] = None
+    chairman_model: Optional[str] = None
+    topic_query: Optional[str] = None
 
 
 class SendMessageRequest(BaseModel):
     """Request to send a message in a conversation."""
     content: str
+
+
+class UpdateModelsRequest(BaseModel):
+    """Update the council lineup for a conversation."""
+    models: List[str] = Field(..., min_length=1)
+    chairman_model: Optional[str] = None
+    topic_query: Optional[str] = None
+
+
+class ArchiveRequest(BaseModel):
+    """Archive or unarchive a conversation."""
+    archived: bool = True
 
 
 class ConversationMetadata(BaseModel):
@@ -40,6 +63,9 @@ class ConversationMetadata(BaseModel):
     created_at: str
     title: str
     message_count: int
+    archived: bool = False
+    models: List[str] = []
+    topic_query: Optional[str] = None
 
 
 class Conversation(BaseModel):
@@ -48,6 +74,10 @@ class Conversation(BaseModel):
     created_at: str
     title: str
     messages: List[Dict[str, Any]]
+    archived: bool = False
+    models: List[str] = []
+    chairman_model: Optional[str] = None
+    topic_query: Optional[str] = None
 
 
 @app.get("/")
@@ -56,17 +86,49 @@ async def root():
     return {"status": "ok", "service": "LLM Council API"}
 
 
+@app.get("/api/models/search")
+async def api_search_models(
+    q: str = Query("", description="Topic or keyword, e.g. video, coding, medical"),
+    limit: int = Query(24, ge=1, le=50),
+    chat_only: bool = Query(True, description="Prefer chat-capable models for council"),
+):
+    """Search OpenRouter models by topic / modality / name."""
+    try:
+        results = await search_models(q, limit=limit, chat_only=chat_only)
+        return {
+            "query": q,
+            "count": len(results),
+            "models": results,
+            "defaults": COUNCIL_MODELS,
+            "default_chairman": CHAIRMAN_MODEL,
+        }
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Model search failed: {e}")
+
+
 @app.get("/api/conversations", response_model=List[ConversationMetadata])
-async def list_conversations():
-    """List all conversations (metadata only)."""
-    return storage.list_conversations()
+async def list_conversations(include_archived: bool = False):
+    """List conversations (metadata only)."""
+    return storage.list_conversations(include_archived=include_archived)
 
 
 @app.post("/api/conversations", response_model=Conversation)
 async def create_conversation(request: CreateConversationRequest):
-    """Create a new conversation."""
+    """Create a new conversation, optionally with a custom model lineup."""
     conversation_id = str(uuid.uuid4())
-    conversation = storage.create_conversation(conversation_id)
+    conversation = storage.create_conversation(
+        conversation_id,
+        models=request.models,
+        chairman_model=request.chairman_model,
+    )
+    if request.topic_query:
+        storage.update_conversation_models(
+            conversation_id,
+            models=conversation["models"],
+            chairman_model=conversation.get("chairman_model"),
+            topic_query=request.topic_query,
+        )
+        conversation = storage.get_conversation(conversation_id)
     return conversation
 
 
@@ -79,6 +141,42 @@ async def get_conversation(conversation_id: str):
     return conversation
 
 
+@app.patch("/api/conversations/{conversation_id}/models", response_model=Conversation)
+async def update_conversation_models(conversation_id: str, request: UpdateModelsRequest):
+    """Set which OpenRouter models form the council for this chat."""
+    try:
+        conversation = storage.update_conversation_models(
+            conversation_id,
+            models=request.models,
+            chairman_model=request.chairman_model,
+            topic_query=request.topic_query,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@app.patch("/api/conversations/{conversation_id}/archive", response_model=Conversation)
+async def archive_conversation(conversation_id: str, request: ArchiveRequest):
+    """Archive or unarchive a conversation."""
+    conversation = storage.set_conversation_archived(conversation_id, request.archived)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@app.delete("/api/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str):
+    """Permanently delete a conversation."""
+    deleted = storage.delete_conversation(conversation_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return {"ok": True, "id": conversation_id}
+
+
 @app.post("/api/conversations/{conversation_id}/message")
 async def send_message(conversation_id: str, request: SendMessageRequest):
     """
@@ -89,6 +187,9 @@ async def send_message(conversation_id: str, request: SendMessageRequest):
     conversation = storage.get_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
+
+    models = conversation.get("models") or None
+    chairman_model = conversation.get("chairman_model") or None
 
     # Check if this is the first message
     is_first_message = len(conversation["messages"]) == 0
@@ -103,7 +204,9 @@ async def send_message(conversation_id: str, request: SendMessageRequest):
 
     # Run the 3-stage council process
     stage1_results, stage2_results, stage3_result, metadata = await run_full_council(
-        request.content
+        request.content,
+        models=models,
+        chairman_model=chairman_model,
     )
 
     # Add assistant message with all stages
@@ -134,6 +237,9 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
+    models = conversation.get("models") or None
+    chairman_model = conversation.get("chairman_model") or None
+
     # Check if this is the first message
     is_first_message = len(conversation["messages"]) == 0
 
@@ -149,18 +255,26 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
 
             # Stage 1: Collect responses
             yield f"data: {json.dumps({'type': 'stage1_start'})}\n\n"
-            stage1_results = await stage1_collect_responses(request.content)
+            stage1_results = await stage1_collect_responses(request.content, models=models)
             yield f"data: {json.dumps({'type': 'stage1_complete', 'data': stage1_results})}\n\n"
 
             # Stage 2: Collect rankings
             yield f"data: {json.dumps({'type': 'stage2_start'})}\n\n"
-            stage2_results, label_to_model = await stage2_collect_rankings(request.content, stage1_results)
+            stage2_results, label_to_model = await stage2_collect_rankings(
+                request.content, stage1_results, models=models
+            )
             aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
             yield f"data: {json.dumps({'type': 'stage2_complete', 'data': stage2_results, 'metadata': {'label_to_model': label_to_model, 'aggregate_rankings': aggregate_rankings}})}\n\n"
 
             # Stage 3: Synthesize final answer
             yield f"data: {json.dumps({'type': 'stage3_start'})}\n\n"
-            stage3_result = await stage3_synthesize_final(request.content, stage1_results, stage2_results)
+            stage3_result = await stage3_synthesize_final(
+                request.content,
+                stage1_results,
+                stage2_results,
+                chairman_model=chairman_model,
+                models=models,
+            )
             yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
 
             # Wait for title generation if it was started

@@ -6,10 +6,29 @@ const API_BASE = 'http://localhost:8001';
 
 export const api = {
   /**
+   * Search OpenRouter models by topic / keyword.
+   */
+  async searchModels(query, { limit = 24, chatOnly = true } = {}) {
+    const params = new URLSearchParams({
+      q: query || '',
+      limit: String(limit),
+      chat_only: String(chatOnly),
+    });
+    const response = await fetch(`${API_BASE}/api/models/search?${params}`);
+    if (!response.ok) {
+      throw new Error('Failed to search models');
+    }
+    return response.json();
+  },
+
+  /**
    * List all conversations.
    */
-  async listConversations() {
-    const response = await fetch(`${API_BASE}/api/conversations`);
+  async listConversations(includeArchived = false) {
+    const params = new URLSearchParams({
+      include_archived: String(includeArchived),
+    });
+    const response = await fetch(`${API_BASE}/api/conversations?${params}`);
     if (!response.ok) {
       throw new Error('Failed to list conversations');
     }
@@ -19,13 +38,17 @@ export const api = {
   /**
    * Create a new conversation.
    */
-  async createConversation() {
+  async createConversation({ models, chairmanModel, topicQuery } = {}) {
     const response = await fetch(`${API_BASE}/api/conversations`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({
+        models: models || null,
+        chairman_model: chairmanModel || null,
+        topic_query: topicQuery || null,
+      }),
     });
     if (!response.ok) {
       throw new Error('Failed to create conversation');
@@ -42,6 +65,60 @@ export const api = {
     );
     if (!response.ok) {
       throw new Error('Failed to get conversation');
+    }
+    return response.json();
+  },
+
+  /**
+   * Update council models for a conversation.
+   */
+  async updateConversationModels(conversationId, { models, chairmanModel, topicQuery }) {
+    const response = await fetch(
+      `${API_BASE}/api/conversations/${conversationId}/models`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          models,
+          chairman_model: chairmanModel || null,
+          topic_query: topicQuery ?? null,
+        }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error('Failed to update models');
+    }
+    return response.json();
+  },
+
+  /**
+   * Archive or unarchive a conversation.
+   */
+  async archiveConversation(conversationId, archived = true) {
+    const response = await fetch(
+      `${API_BASE}/api/conversations/${conversationId}/archive`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ archived }),
+      }
+    );
+    if (!response.ok) {
+      throw new Error('Failed to archive conversation');
+    }
+    return response.json();
+  },
+
+  /**
+   * Permanently delete a conversation.
+   */
+  async deleteConversation(conversationId) {
+    const response = await fetch(
+      `${API_BASE}/api/conversations/${conversationId}`,
+      { method: 'DELETE' }
+    );
+    if (!response.ok) {
+      throw new Error('Failed to delete conversation');
     }
     return response.json();
   },

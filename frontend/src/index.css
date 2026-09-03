@@ -1,12 +1,80 @@
-:root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
+:root,
+[data-theme='light'] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+  --font-mono: 'SF Mono', 'Fira Code', ui-monospace, monospace;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --bg: #f3f6f4;
+  --bg-elevated: #ffffff;
+  --bg-muted: #e8eeea;
+  --bg-sidebar: #eef3f0;
+  --bg-input: #ffffff;
+  --bg-user: #dff5ef;
+  --bg-stage: #f7faf8;
+  --bg-aggregate: #e6f7f2;
+  --bg-final: #e8f8ee;
+  --bg-code: #e8eeea;
+
+  --text: #14201c;
+  --text-secondary: #4a5c54;
+  --text-muted: #7a8c84;
+  --text-inverse: #f4faf7;
+
+  --accent: #0f766e;
+  --accent-hover: #0d9488;
+  --accent-soft: rgba(15, 118, 110, 0.12);
+  --accent-ring: rgba(15, 118, 110, 0.22);
+  --final: #15803d;
+  --final-soft: rgba(21, 128, 61, 0.12);
+
+  --border: #d5e0da;
+  --border-strong: #b8c9c0;
+  --border-accent: #99d5cb;
+  --border-final: #86c9a0;
+
+  --shadow-sm: 0 1px 2px rgba(20, 32, 28, 0.05);
+  --shadow-md: 0 8px 24px rgba(20, 32, 28, 0.06);
+
+  --pattern: rgba(15, 118, 110, 0.045);
+  --glow: radial-gradient(ellipse 80% 50% at 20% -10%, rgba(15, 118, 110, 0.12), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 100% 0%, rgba(21, 128, 61, 0.08), transparent 50%);
+}
+
+[data-theme='dark'] {
+  --bg: #0c1210;
+  --bg-elevated: #151c19;
+  --bg-muted: #1c2622;
+  --bg-sidebar: #111815;
+  --bg-input: #1a221f;
+  --bg-user: #16332d;
+  --bg-stage: #141b18;
+  --bg-aggregate: #143029;
+  --bg-final: #142820;
+  --bg-code: #1c2622;
+
+  --text: #e8f0ec;
+  --text-secondary: #a8bdb4;
+  --text-muted: #6f857c;
+  --text-inverse: #0c1210;
+
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: rgba(45, 212, 191, 0.12);
+  --accent-ring: rgba(45, 212, 191, 0.25);
+  --final: #4ade80;
+  --final-soft: rgba(74, 222, 128, 0.12);
+
+  --border: #24302b;
+  --border-strong: #35453e;
+  --border-accent: #1f5c52;
+  --border-final: #1f5c3a;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.4);
+
+  --pattern: rgba(45, 212, 191, 0.04);
+  --glow: radial-gradient(ellipse 80% 50% at 15% -10%, rgba(45, 212, 191, 0.14), transparent 55%),
+    radial-gradient(ellipse 55% 35% at 100% 0%, rgba(74, 222, 128, 0.08), transparent 50%);
 }
 
 * {
@@ -15,17 +83,40 @@
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #f5f5f5;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 #root {
   height: 100vh;
   width: 100vw;
   overflow: hidden;
+}
+
+button,
+textarea,
+input {
+  font-family: inherit;
 }
 
 /* Global markdown styling */
@@ -48,6 +139,9 @@ body {
 .markdown-content h5,
 .markdown-content h6 {
   margin: 16px 0 8px 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--text);
 }
 
 .markdown-content h1:first-child,
@@ -70,18 +164,19 @@ body {
 }
 
 .markdown-content pre {
-  background: #f5f5f5;
+  background: var(--bg-code);
   padding: 12px;
-  border-radius: 4px;
+  border-radius: 8px;
   overflow-x: auto;
   margin: 0 0 12px 0;
+  border: 1px solid var(--border);
 }
 
 .markdown-content code {
-  background: #f5f5f5;
+  background: var(--bg-code);
   padding: 2px 6px;
-  border-radius: 3px;
-  font-family: monospace;
+  border-radius: 4px;
+  font-family: var(--font-mono);
   font-size: 0.9em;
 }
 
@@ -93,6 +188,15 @@ body {
 .markdown-content blockquote {
   margin: 0 0 12px 0;
   padding-left: 16px;
-  border-left: 4px solid #ddd;
-  color: #666;
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+}
+
+.markdown-content a {
+  color: var(--accent);
+}
+
+.markdown-content strong {
+  color: var(--text);
+  font-weight: 700;
 }
